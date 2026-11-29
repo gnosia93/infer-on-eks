@@ -14,3 +14,4 @@
 | **H100 대비 대역폭** | 100% (기준) | 약 48~53% | 약 61% | 약 46% | 약 26% | 약 29% |
 | **NVLink / MIG 지원** | NVLink O / MIG O | NVLink X / MIG 지원 | NVLink O / MIG O | NVLink O / MIG O | NVLink X / MIG X | NVLink X / MIG X |
 
+![](https://github.com/gnosia93/infer-on-eks/blob/main/images/nvidia-gpu.jpg)
