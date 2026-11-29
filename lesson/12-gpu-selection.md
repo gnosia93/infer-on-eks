@@ -1,4 +1,4 @@
-## NVIDIA 데이터센터 & 워크스테이션 GPU 통합 사양 비교표 ##
+## NVIDIA 데이터센터 & 워크스테이션 GPU 사양 ##
 
 | 구분 | NVIDIA H100 (SXM) | NVIDIA RTX PRO 6000 Blackwell Server | NVIDIA A100 (80GB) | NVIDIA A100 (40GB) | NVIDIA L40S | NVIDIA RTX 6000 Ada |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
