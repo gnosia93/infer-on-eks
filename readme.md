@@ -67,7 +67,7 @@ Prefill(입력 처리)은 GPU 연산력을, Decode(토큰 생성)는 메모리 �
 
 * [C11. LLM Observability & LLMOps](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/11.llm-observability-llmops.md)
 
-* [C12. GPU Selection]()
+* [C12. GPU Selection](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/12-gpu-selection.md)
 
 ### _Advanced_ ###
       
