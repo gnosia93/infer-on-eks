@@ -1,12 +1,10 @@
 # 🚀 AWS EKS 기반 LiteLLM Proxy & Bedrock 연동 가이드
 
-> **외부(집 PC)에서 AWS Bedrock (`Claude Opus 5.5`)을 안전하게 호출하기 위한 무상태(Stateless) 게이트웨이 아키텍처**
-
 ---
 
 ## 1. 🗺️ 시스템 아키텍처
 
-![AWS EKS LiteLLM Bedrock Architecture](./architecture.png)
+![](https://github.com/gnosia93/infer-on-eks/blob/main/images/litellm-bedrock.jpg)
 
 ### 🔄 트래픽 흐름 요약
 1. **요청 진입 (Downstream ➔ ALB):** 집 PC에서 OpenAI API 표준 규격(`Authorization: Bearer <MASTER_KEY>`)으로 요청을 전송합니다.
