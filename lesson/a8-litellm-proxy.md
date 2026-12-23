@@ -204,7 +204,8 @@ spec:
 ---
 
 > [!TIP]
-> Gateway API 
+> Gateway API
+> 
 > 외부 트래픽의 안전한 수용과 유연한 라우팅을 위해 Kubernetes 표준 Gateway API 아키텍처를 적용했습니다. 인프라 영역에서는 컨트롤러 템플릿인 GatewayClass를 기반으로 Gateway 리소스가 실제 클라우드 로드밸런서(ALB)를 생성하고 허용된 IP 대역의 트래픽만 필터링하며, 애플리케이션 영역에서는 HTTPRoute와 GRPCRoute가 요청 경로와 프로토콜에 맞춰 백엔드 서비스로 트래픽을 전달합니다. 또한 필요에 따라 ReferenceGrant나 BackendTLSPolicy 같은 확장 CRD를 활용해 네임스페이스 간 안전한 리소스 참조와 구간 암호화까지 선언적으로 제어할 수 있습니다.
 
 ---
