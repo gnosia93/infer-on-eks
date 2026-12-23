@@ -127,23 +127,48 @@ metadata:
 spec:
   controllerName: gateway.k8s.aws/alb
 ---
+# ALB 전용 설정 분리 (AWS Load Balancer Controller 표준)
+apiVersion: gateway.k8s.aws/v1beta1
+kind: LoadBalancerConfiguration
+metadata:
+  name: litellm-lb-config
+spec:
+  scheme: internet-facing
+  securityGroups:
+    - sg-0123456789abcdef0
+  manageBackendSecurityGroupRules: true
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: litellm-gateway
-  annotations:
-    alb.ingress.kubernetes.io/scheme: internet-facing
-    alb.ingress.kubernetes.io/target-type: ip
-    alb.ingress.kubernetes.io/inbound-cidrs: 123.45.67.89/32 # 여러 IP는 쉼표(,)로 구분
-    # IP 대신 보안 그룹 ID를 지정 (AWS Load Balancer Controller v2.5+ 지원)
-    alb.ingress.kubernetes.io/security-groups: sg-0123456789abcdef0
-    alb.ingress.kubernetes.io/manage-backend-security-group-rules: "true"
 spec:
   gatewayClassName: alb
+  infrastructure:
+    parametersRef:
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: litellm-lb-config
   listeners:
     - name: http
       protocol: HTTP
       port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: litellm-route
+spec:
+  parentRefs:
+    - name: litellm-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: litellm-service
+          port: 4000
 ---
 # 7. 트래픽 라우팅 규칙 (HTTPRoute)
 apiVersion: gateway.networking.k8s.io/v1
@@ -162,6 +187,20 @@ spec:
         - name: litellm-service
           port: 4000
 ```
+
+> [!TIP]
+> /32 IP 목록을 직접 적는 경우 (inbound-cidrs 방식) 
+> ```yaml
+apiVersion: gateway.k8s.aws/v1beta1
+kind: LoadBalancerConfiguration
+metadata:
+  name: litellm-lb-config
+spec:
+  scheme: internet-facing
+  sourceRanges:
+    - 123.45.67.89/32
+    - 98.76.54.32/32
+> ```
 
 ---
 
