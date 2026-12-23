@@ -121,6 +121,13 @@ spec:
 ---
 # 6. 외부 노출 및 /32 IP 방화벽 제어 (Gateway API)
 apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: alb
+spec:
+  controllerName: gateway.k8s.aws/alb
+---
+apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: litellm-gateway
