@@ -4,7 +4,7 @@
 
 ## 1. 🗺️ 시스템 아키텍처
 
-![](https://github.com/gnosia93/infer-on-eks/blob/main/images/litellm-bedrock.jpg)
+![](https://github.com/gnosia93/infer-on-eks/blob/main/images/eks-litellm-bedrock.jpg)
 
 ### 🔄 트래픽 흐름 요약
 1. **요청 진입 (Downstream ➔ ALB):** 집 PC에서 OpenAI API 표준 규격(`Authorization: Bearer <MASTER_KEY>`)으로 요청을 전송합니다.
