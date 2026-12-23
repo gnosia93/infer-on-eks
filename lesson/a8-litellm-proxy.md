@@ -128,6 +128,9 @@ metadata:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/inbound-cidrs: 123.45.67.89/32 # 여러 IP는 쉼표(,)로 구분
+    # IP 대신 보안 그룹 ID를 지정 (AWS Load Balancer Controller v2.5+ 지원)
+    alb.ingress.kubernetes.io/security-groups: sg-0123456789abcdef0
+    alb.ingress.kubernetes.io/manage-backend-security-group-rules: "true"
 spec:
   gatewayClassName: alb
   listeners:
