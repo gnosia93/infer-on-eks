@@ -241,3 +241,7 @@ curl -X POST "http://<ALB-도메인-주소>/v1/chat/completions" \
   -H "Authorization: Bearer sk-1234567890" \
   -d '{"model": "claude-opus-5-5", "messages": [{"role": "user", "content": "Ping"}]}'
 ```
+
+## 레퍼런스 ##
+
+* https://kubernetes.io/ko/docs/concepts/services-networking/gateway/
