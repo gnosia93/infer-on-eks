@@ -53,6 +53,10 @@ data:
         litellm_params:
           model: bedrock/global.anthropic.claude-opus-5-5
           aws_region_name: us-east-1
+      - model_name: claude-sonnet-5-5
+        litellm_params:
+          model: bedrock/global.anthropic.claude-sonnet-5-5
+          aws_region_name: us-east-1    
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
 ---
