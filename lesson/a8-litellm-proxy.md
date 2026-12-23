@@ -191,15 +191,15 @@ spec:
 > [!TIP]
 > /32 IP 목록을 직접 적는 경우 (inbound-cidrs 방식) 
 > ```yaml
-apiVersion: gateway.k8s.aws/v1beta1
-kind: LoadBalancerConfiguration
-metadata:
-  name: litellm-lb-config
-spec:
-  scheme: internet-facing
-  sourceRanges:
-    - 123.45.67.89/32
-    - 98.76.54.32/32
+> apiVersion: gateway.k8s.aws/v1beta1
+> kind: LoadBalancerConfiguration
+> metadata:
+>  name: litellm-lb-config
+> spec:
+>   scheme: internet-facing
+>   sourceRanges:
+>     - 123.45.67.89/32
+>     - 98.76.54.32/32
 > ```
 
 ---
