@@ -211,7 +211,7 @@ spec:
 ---
 ## 4. ⚡ 운영 및 호출 치트시트 (Cheat Sheet)
 
-### 🔄 집 PC 유동 IP 변경 시 즉시 업데이트 (다운타임 없음)
+### 🔄 Inbound CIDR 변경 시 즉시 업데이트 (다운타임 없음)
 ```bash
 kubectl annotate gateway litellm-gateway \
   alb.ingress.kubernetes.io/inbound-cidrs="$(curl -s ifconfig.me)/32" \
