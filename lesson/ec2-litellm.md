@@ -57,3 +57,14 @@ sudo docker run -d \
   ghcr.io/berriai/litellm:main-latest \
   --config /app/config.yaml --port 4000
 ```
+
+#### 5.
+```
+source ~/litellm/.env && curl -X POST http://127.0.0.1:4000 \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -d '{
+    "model": "opus-5-5",
+    "messages": [{"role": "user", "content": "안녕? 한 줄로 대답해줘."}]
+  }'
+```
