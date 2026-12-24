@@ -25,6 +25,7 @@ general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
 ```
 
+#### 3. 파라미터 스토어 저장
 ```
 GENERATED_KEY="sk-$(openssl rand -hex 24)"
 echo "생성된 키: $GENERATED_KEY"
