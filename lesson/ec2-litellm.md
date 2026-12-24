@@ -1,8 +1,8 @@
 ## EC2 에 LiteLLM 설치하기 ##
 #### 1. 도커 설치
 ```
-sudo apt-get update
-sudo apt-get install -y docker.io
+sudo dnf update -y
+sudo dnf install -y docker
 
 sudo systemctl enable docker
 sudo systemctl start docker
