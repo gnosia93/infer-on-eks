@@ -83,7 +83,7 @@ Prefill(입력 처리)은 GPU 연산력을, Decode(토큰 생성)는 메모리 �
 
 ### _EC2_ ###
 
-* [LiteLLM 설치]()
+* [LiteLLM 설치](lesson/ec2-litellm.md)
       
 ## Appendix ##
 * [A1. Phased Model Migration via LiteLLM](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a1-litellm-phased-mig.md)
