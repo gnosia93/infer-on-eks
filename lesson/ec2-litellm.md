@@ -19,10 +19,10 @@ GENERATED_KEY="sk-$(openssl rand -hex 24)"
 echo "LITELLM_MASTER_KEY=$GENERATED_KEY" > .env
 chmod 600 .env
 cat .env
-
+```
+```
 vi config.yaml
-```
-```
+
 model_list:
   - model_name: opus-5-5
     litellm_params:
