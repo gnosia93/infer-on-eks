@@ -12,6 +12,9 @@ sudo usermod -aG docker $USER
 
 #### 2. LiteLLM 설정 파일 생성
 ```
+GENERATED_KEY="sk-$(openssl rand -hex 24)"
+echo "생성된 키: $GENERATED_KEY"
+
 mkdir -p ~/litellm
 cd ~/litellm
 vi config.yaml
@@ -23,14 +26,12 @@ model_list:
       model: bedrock/us.anthropic.claude-opus-5-5
       aws_region_name: us-east-1
 general_settings:
-  master_key: os.environ/LITELLM_MASTER_KEY
+# master_key: os.environ/LITELLM_MASTER_KEY
+  master_key: sk-1234567890         # 외부 호출 시 사용할 인증 키 (원하는 값으로 변경)
 ```
 
-#### 3. 파라미터 스토어 저장
+#### 3. 파라미터 스토어 저장 (Optional)
 ```
-GENERATED_KEY="sk-$(openssl rand -hex 24)"
-echo "생성된 키: $GENERATED_KEY"
-
 aws ssm put-parameter \
   --name "/litellm/master_key" \
   --value "$GENERATED_KEY" \
@@ -49,6 +50,7 @@ sudo docker run -d \
   --name litellm-proxy \
   --restart always \
   -p 127.0.0.1:4000:4000 \
+  --env-file ~/litellm/.env \
   -v ~/litellm/config.yaml:/app/config.yaml \
   -e LITELLM_MASTER_KEY="$(aws ssm get-parameter --name '/litellm/master_key' --with-decryption --query 'Parameter.Value' --output text)" \
   ghcr.io/berriai/litellm:main-latest \
