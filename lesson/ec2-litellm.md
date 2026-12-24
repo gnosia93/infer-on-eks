@@ -70,6 +70,7 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
 ```
 
 ## 로컬 PC ##
+* ssh 설정
 ```
 Host llm-proxy
     HostName <EC2 퍼블릭 IP>
@@ -80,4 +81,9 @@ Host llm-proxy
     ServerAliveInterval 60
     ServerAliveCountMax 3
     ExitOnForwardFailure yes
+```
+* 터널링 
+```
+ssh llm-proxy          # EC2 셸 접속 + 터널 (이 창에서 litellm 실행 가능)
+ssh -fN llm-proxy      # 터널만 백그라운드로 열기
 ```
