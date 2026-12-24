@@ -38,7 +38,8 @@ aws ssm put-parameter \
 
 unset GENERATED_KEY
 ```
-• 사전 조건: EC2 인스턴스에 연결된 IAM 역할(Role)에 ssm:PutParameter 및 ssm:GetParameter 권한이 있어야 합니다. (리전 지정이 필요하면 --region ap-northeast-2 옵션을 추가하세요.)
+> [!IMPORTANT]
+> 사전 조건: EC2 인스턴스에 연결된 IAM 역할(Role)에 ssm:PutParameter 및 ssm:GetParameter 권한이 있어야 합니다.
 
 
 #### 3. 컨테이너 실행 (--restart always 적용)
