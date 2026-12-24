@@ -21,7 +21,7 @@ chmod 600 .env
 cat .env
 ```
 ```
-vi config.yaml
+# vi config.yaml
 
 model_list:
   - model_name: opus-5-5
