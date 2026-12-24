@@ -70,3 +70,14 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
 ```
 
 ## 로컬 PC ##
+```
+Host llm-proxy
+    HostName <EC2 퍼블릭 IP>
+    User ec2-user
+    IdentityFile ~/.ssh/ec2_key
+    IdentitiesOnly yes
+    LocalForward 4000 127.0.0.1:4000
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+    ExitOnForwardFailure yes
+```
