@@ -58,7 +58,7 @@ sudo docker run -d \
   --config /app/config.yaml --port 4000
 ```
 
-#### 5.
+#### 5. LLM 테스트
 ```
 source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions \
   -H "Content-Type: application/json" \
