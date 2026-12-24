@@ -93,26 +93,45 @@ ssh -fN llm-proxy      # 터널만 백그라운드로 열기
  ~/.zshrc 파일 맨 아래에 아래 함수를 추가하고
 ```
 claude() {
-  # 1. 로컬 .env 파일에서 LITELLM_MASTER_KEY 읽기
   local env_file="$HOME/.litellm.env"
-  if [ ! -f "$env_file" ]; then
-    echo "❌ 에러: $env_file 파일이 없습니다."
+  local port=4000
+  local model="claude-opus-5-5"
+
+  # 1. 마스터 키 읽기 (KEY=... 와 export KEY=... 둘 다 지원)
+  if [[ ! -f "$env_file" ]]; then
+    echo "에러: $env_file 파일이 없습니다." >&2
     return 1
   fi
   local master_key
-  master_key=$(grep -E '^LITELLM_MASTER_KEY=' "$env_file" | cut -d '=' -f2- | tr -d '"' | tr -d "'")
-
-  # 2. localhost:4000 포트가 닫혀있으면 백그라운드로 SSH 터널 실행
-  if ! nc -z 127.0.0.1 4000 >/dev/null 2>&1; then
-    echo "🔌 LiteLLM SSH 터널 연결 중..."
-    ssh -fN -o ExitOnForwardFailure=yes llm-proxy
-    sleep 1
+  master_key=$(sed -nE 's/^(export[[:space:]]+)?LITELLM_MASTER_KEY=//p' "$env_file" | tail -n1 | tr -d "\"' \r")
+  if [[ -z "$master_key" ]]; then
+    echo "에러: $env_file 에 LITELLM_MASTER_KEY 값이 없습니다." >&2
+    return 1
   fi
 
-  # 3. 환경 변수를 주입하여 원본 Claude Code 실행
-  ANTHROPIC_BASE_URL="http://localhost:4000" \
+  # 2. 터널이 없으면 연결 (실패하면 중단)
+  if ! nc -z 127.0.0.1 "$port" >/dev/null 2>&1; then
+    echo "LiteLLM SSH 터널 연결 중..."
+    if ! ssh -fN llm-proxy; then
+      echo "에러: SSH 터널 연결 실패 (ssh llm-proxy 로 직접 확인)" >&2
+      return 1
+    fi
+  fi
+
+  # 3. EC2 의 LiteLLM 이 실제로 응답하는지 확인
+  if ! curl -sf --max-time 5 "http://127.0.0.1:$port/health/liveliness" >/dev/null; then
+    echo "에러: LiteLLM 응답 없음. EC2 에서 litellm 이 실행 중인지 확인하세요." >&2
+    return 1
+  fi
+
+  # 4. 모든 모델 슬롯을 LiteLLM 의 claude-opus-5-5 로 지정해 실행
+  ANTHROPIC_BASE_URL="http://127.0.0.1:$port" \
   ANTHROPIC_AUTH_TOKEN="$master_key" \
-  command claude --model opus-5-5 "$@"
+  ANTHROPIC_DEFAULT_OPUS_MODEL="$model" \
+  ANTHROPIC_DEFAULT_SONNET_MODEL="$model" \
+  ANTHROPIC_DEFAULT_HAIKU_MODEL="$model" \
+  CLAUDE_CODE_SUBAGENT_MODEL="$model" \
+  command claude --model "$model" "$@"
 }
 ```
 
