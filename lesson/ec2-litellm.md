@@ -42,7 +42,7 @@ unset GENERATED_KEY
 > 사전 조건: EC2 인스턴스에 연결된 IAM 역할(Role)에 ssm:PutParameter 및 ssm:GetParameter 권한이 있어야 합니다.
 
 
-#### 3. 컨테이너 실행 (--restart always 적용)
+#### 4. 컨테이너 실행 (--restart always 적용)
 ```
 sudo docker run -d \
   --name litellm-proxy \
