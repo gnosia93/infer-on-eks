@@ -65,7 +65,7 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -d '{
     "model": "opus-5-5",
-    "messages": [{"role": "user", "content": "안녕? 한 줄로 대답해줘."}]
+    "messages": [{"role": "user", "content": "안녕? 넌 누구니? "}]
   }'
 ```
 
