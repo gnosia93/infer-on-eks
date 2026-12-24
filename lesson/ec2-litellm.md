@@ -93,9 +93,9 @@ ssh -fN llm-proxy      # 터널만 백그라운드로 열기
  ~/.zshrc 파일 맨 아래에 아래 함수를 추가하고
 ```
 claude() {
-  local env_file="$HOME/.litellm.env"
+  local env_file="$HOME/litellm/.env"
   local port=4000
-  local model="claude-opus-5-5"
+  local model="opus-5-5"
 
   # 1. 마스터 키 읽기 (KEY=... 와 export KEY=... 둘 다 지원)
   if [[ ! -f "$env_file" ]]; then
