@@ -52,9 +52,8 @@ sudo docker run -d \
   --name litellm-proxy \
   --restart always \
   -p 127.0.0.1:4000:4000 \
-  --env-file ~/litellm/.env \
   -v ~/litellm/config.yaml:/app/config.yaml \
-  -e LITELLM_MASTER_KEY="$(aws ssm get-parameter --name '/litellm/master_key' --with-decryption --query 'Parameter.Value' --output text)" \
+  --env-file ~/litellm/.env \
   ghcr.io/berriai/litellm:main-latest \
   --config /app/config.yaml --port 4000
 ```
