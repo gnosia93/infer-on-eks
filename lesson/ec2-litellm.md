@@ -82,8 +82,43 @@ Host llm-proxy
     ServerAliveCountMax 3
     ExitOnForwardFailure yes
 ```
+
 * 터널링 
 ```
 ssh llm-proxy          # EC2 셸 접속 + 터널 (이 창에서 litellm 실행 가능)
 ssh -fN llm-proxy      # 터널만 백그라운드로 열기
 ```
+
+* claude 실행
+ ~/.zshrc 파일 맨 아래에 아래 함수를 추가하고
+```
+claude() {
+  # 1. 로컬 .env 파일에서 LITELLM_MASTER_KEY 읽기
+  local env_file="$HOME/.litellm.env"
+  if [ ! -f "$env_file" ]; then
+    echo "❌ 에러: $env_file 파일이 없습니다."
+    return 1
+  fi
+  local master_key
+  master_key=$(grep -E '^LITELLM_MASTER_KEY=' "$env_file" | cut -d '=' -f2- | tr -d '"' | tr -d "'")
+
+  # 2. localhost:4000 포트가 닫혀있으면 백그라운드로 SSH 터널 실행
+  if ! nc -z 127.0.0.1 4000 >/dev/null 2>&1; then
+    echo "🔌 LiteLLM SSH 터널 연결 중..."
+    ssh -fN -o ExitOnForwardFailure=yes llm-proxy
+    sleep 1
+  fi
+
+  # 3. 환경 변수를 주입하여 원본 Claude Code 실행
+  ANTHROPIC_BASE_URL="http://localhost:4000" \
+  ANTHROPIC_AUTH_TOKEN="$master_key" \
+  command claude --model opus-5-5 "$@"
+}
+```
+
+```
+source ~/.zshrc
+claude
+```
+
+
