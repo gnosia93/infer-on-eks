@@ -26,8 +26,7 @@ model_list:
       model: bedrock/us.anthropic.claude-opus-5-5
       aws_region_name: us-east-1
 general_settings:
-# master_key: os.environ/LITELLM_MASTER_KEY
-  master_key: sk-1234567890         # 외부 호출 시 사용할 인증 키 (원하는 값으로 변경)
+  master_key: os.environ/LITELLM_MASTER_KEY
 ```
 
 #### 3. 파라미터 스토어 저장 (Optional)
