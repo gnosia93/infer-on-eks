@@ -60,7 +60,7 @@ sudo docker run -d \
 
 #### 5.
 ```
-source ~/litellm/.env && curl -X POST http://127.0.0.1:4000 \
+source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -d '{
