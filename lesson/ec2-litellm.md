@@ -12,14 +12,14 @@ sudo usermod -aG docker $USER
 
 #### 2. LiteLLM 설정 파일 생성
 ```
-GENERATED_KEY="sk-$(openssl rand -hex 24)"
-echo "생성된 키: $GENERATED_KEY"
-
-echo "LITELLM_MASTER_KEY=$GENERATED_KEY" > .env
-chmod 600 .env
-
 mkdir -p ~/litellm
 cd ~/litellm
+
+GENERATED_KEY="sk-$(openssl rand -hex 24)"
+echo "LITELLM_MASTER_KEY=$GENERATED_KEY" > .env
+chmod 600 .env
+cat .env
+
 vi config.yaml
 ```
 ```
