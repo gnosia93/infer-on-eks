@@ -68,3 +68,5 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
     "messages": [{"role": "user", "content": "안녕? 한 줄로 대답해줘."}]
   }'
 ```
+
+## 로컬 PC ##
