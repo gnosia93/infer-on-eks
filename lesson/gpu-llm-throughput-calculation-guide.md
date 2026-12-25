@@ -9,7 +9,7 @@
 * **KV 캐시(KV Cache) 활성화 기준:** 현대 추론 엔진(vLLM, SGLang 등)에서는 KV 캐시가 기본 활성화되어 있습니다.
   * **연산량 측면:** 이전 토큰의 Key/Value 행렬을 재사용하므로 중복 연산이 사라져 실시간 스트리밍이 가능해집니다.
   * **메모리 측면:** 대신 동시 접속자 수와 문맥 길이에 비례해 VRAM 용량을 점유하며, 매 토큰 생성(Decode) 스텝마다 모델 가중치와 함께 메모리에서 읽혀 대역폭을 소모합니다.
-* **메모리 대역폭 바운드(Memory Bandwidth Bound):** LLM의 텍스트 생성(Decode) 단계는 연산(FLOPS)보다 **GPU 메모리에서 연산 코어로 가중치와 KV 캐시를 읽어 들이는 속도(GB/s)**에 의해 성능 한계가 결정됩니다.
+* **메모리 대역폭 바운드(Memory Bandwidth Bound):** LLM의 텍스트 생성(Decode) 단계는 연산(FLOPS)보다 **GPU 메모리에서 연산 코어로 가중치와 KV 캐시를 읽어 들이는 속도**(GB/s)에 의해 성능 한계가 결정됩니다.
 
 ---
 
@@ -77,7 +77,7 @@ $$\text{필요 인스턴스 대수} = \left\lceil \frac{\text{초당 요구 출�
 
 1. **1단계 (1명당 KV 캐시):**
    * `Gemma 4 31B`의 토큰당 KV 캐시 점유량 $\approx 0.25\text{ MB}$ (2,000 토큰 평균 기준의 단순화 값)
-   * *(주의: Gemma 4 31B는 Sliding Window(1,024 토큰) 50개 레이어 + Global 10개 레이어의 하이브리드 어텐션이라 1단계 공식을 그대로 적용하면 BF16 기준 약 0.86~0.9 MB/token이 나온다. SWA를 반영하고 KV 캐시를 FP8로 저장할 때 2,000 토큰에 약 0.5 GB가 된다. 모델의 [config.json](https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json)으로 확인한다.)*
+   * *(주의: Gemma 4 31B는 Sliding Window(1,024 토큰) 50개 레이어 + Global 10개 레이어의 하이브리드 어텐션이라 1단계 공식을 그대로 적용하면 BF16 기준 약 0.86~0.9 MB/token이 나옵니다. SWA를 반영하고 KV 캐시를 FP8로 저장할 때 2,000 토큰에 약 0.5 GB가 됩니다. 모델의 [config.json](https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json)으로 확인합니다.)*
    * $2,000\text{ 토큰} \times 0.25\text{ MB} = \mathbf{0.5\text{ GB / 1명}}$
 
 2. **2단계 (최대 동시 접속자 수):**
@@ -110,5 +110,5 @@ $$\text{필요 인스턴스 대수} = \left\lceil \frac{\text{초당 요구 출�
 ---
 
 ## 5. 실무 주의사항 (벤치마크 필수)
-* 위 공식은 하드웨어 스펙 기반의 기준선이며, 실제 운영 환경에서는 **평균 프롬프트 길이(Prefill 부하)**, **출력 길이 편차**, **vLLM 파라미터(`max-num-seqs`, `gpu-memory-utilization`)**에 따라 실측값이 20~30% 달라질 수 있습니다.
+* 위 공식은 하드웨어 스펙 기반의 기준선이며, 실제 운영 환경에서는 **평균 프롬프트 길이(Prefill 부하)**, **출력 길이 편차**, **vLLM 파라미터**(`max-num-seqs`, `gpu-memory-utilization`)에 따라 실측값이 20~30% 달라질 수 있습니다.
 * 대규모 약정(1년 Zonal RI 등) 체결 전 반드시 온디맨드 인스턴스 1대를 임대해 `vllm bench serve`로 실제 트래픽 비율과 동일한 부하 테스트를 수행해야 합니다.

@@ -24,6 +24,7 @@
 | `9-promptfoo-security.md` | 레슨 설정 그대로의 전체 스캔(588개)은 실행하지 못함. promptfoo 이메일 등록이 필요함. 로컬 gemma로 생성·채점한 축소 스캔(10개)만 통과 | 이메일은 사용자 정보라 테스트에서 넣지 않음 |
 | `10-llm-guardrail.md` | 실행 가능한 절차가 없음. 가드 모델 배포 매니페스트, `llama_guard_guardrail.py`가 없고 예시 모델이 Qwen2.5-72B임. Llama Guard는 HF gated 모델 | 설계 문서라 작성자가 범위를 정해야 함 |
 | `11.llm-observability-llmops.md` | Ingress(ALB + ACM, 도메인) 경로는 테스트하지 않음. port-forward 접속만 확인함 | ACM 인증서와 도메인이 없음 |
+| `model-gpu-sizing.md:14` | 모델명 `Qwen3.8-27B`가 실제 출시된 이름인지 확인되지 않음 | 근거 자료가 없어 그대로 둠 |
 | `2-create-eks.md:185` | CLB 관련 태그 설명이 부정확할 수 있음(`karpenter.sh/discovery`는 CLB와 무관) | 근거가 추론뿐이라 모호함 |
 | `a4-dra.md` | DRA 차트 버전을 AWS 문서 기준인 0.4.1로 둠. 업스트림 문서 사이트는 v0.5.1 | OCI 레지스트리에 0.5.1 차트가 있는지 확인하지 못함 |
 | `6-optimize-cold-start.md:5` | "GPU 사용률이 항상 100% 근처"는 과장된 표현임 | 대체할 근거 매뉴얼이 없음 |
