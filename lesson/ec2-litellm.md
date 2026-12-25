@@ -57,6 +57,18 @@ sudo docker run -d \
   ghcr.io/berriai/litellm:main-latest \
   --config /app/config.yaml --port 4000
 ```
+> [!TIP]
+> ```
+> vi ~/litellm/config.yaml
+> sudo docker restart litellm-proxy
+> 
+> sudo docker exec litellm-proxy cat /app/config.yaml
+> sudo docker logs --tail 30 litellm-proxy
+> docker ps
+> 
+> source ~/litellm/.env
+> curl -s http://127.0.0.1:4000/v1/models -H "Authorization: Bearer $LITELLM_MASTER_KEY"
+> ```
 
 #### 5. LLM 테스트
 ```
