@@ -40,11 +40,17 @@ GPU 노드와 NAT Gateway에서 비용이 발생하므로, 테스트를 마치�
 1. `kubectl delete nodepool --all`을 실행하고, 노드 클레임이 모두 없어질 때까지 기다린다.
 2. 2-create-eks.md "클러스터 삭제" 절차대로 Karpenter 노드 역할과 인스턴스 프로파일을 삭제한다.
 3. `eksctl delete cluster -f cluster.yaml`을 실행한다.
-4. `./vpc-down.sh`를 실행한다.
-5. 남은 리소스가 없는지 확인한다.
+4. C4 이후에 만든 S3 버킷과 IAM 정책을 삭제한다. 2-create-eks.md "클러스터 삭제" 3단계와 같다.
+   - S3 버킷: `aws s3 rb s3://infer-on-eks-<계정ID> --force`
+   - IAM 정책: `infer-on-eks-gemma-s3-read`
+   - 남겨 두면 다음 테스트에서 `create-bucket`과 `create-policy`가 실패한다.
+5. `./vpc-down.sh`를 실행한다.
+6. 남은 리소스가 없는지 확인한다.
    - EC2: `aws ec2 describe-instances --filters Name=tag:Project,Values=infer-on-eks`
    - EKS: `aws eks list-clusters`
    - CloudFormation 스택: `eksctl-*`
+   - S3: `aws s3 ls | grep infer-on-eks`
+   - IAM 정책: `aws iam list-policies --scope Local --query "Policies[?contains(PolicyName,'infer-on-eks')].PolicyName"`
 
 ## 작업 규칙
 

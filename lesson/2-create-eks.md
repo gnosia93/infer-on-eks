@@ -269,3 +269,16 @@ eksctl delete cluster -f cluster.yaml
 
 
 
+
+#### 3. S3 버킷과 IAM 정책 삭제 ####
+C4에서 만든 모델 버킷과 S3 읽기 정책은 클러스터를 지워도 남는다. 남겨 두면 비용이 계속 나가고, 워크샵을 다시 진행할 때 `create-bucket`과 `create-policy`가 이미 있다는 오류로 실패한다.
+IRSA 역할(`${CLUSTER_NAME}-gemma-s3-read`)은 `eksctl delete cluster`가 함께 지우므로, 클러스터를 삭제한 뒤에 실행한다.
+```
+export AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+export BUCKET="${CLUSTER_NAME:?}-${AWS_ACCOUNT_ID:?}"
+
+aws s3 rb "s3://${BUCKET}" --force       # 버킷 안의 객체까지 모두 삭제
+
+POLICY_ARN="arn:aws:iam::${AWS_ACCOUNT_ID}:policy/${CLUSTER_NAME}-gemma-s3-read"
+aws iam delete-policy --policy-arn "${POLICY_ARN}"
+```
