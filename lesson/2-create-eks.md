@@ -204,9 +204,18 @@ aws ec2 describe-security-groups \
 +-------------------------------------+------------------------------------------+
 ```
 
-### 추가 정책 설정 ###
-클러스터 생성이 완료되면 추가 설정이 필요하다. 카펜터 버전 1.8.1(EKS 1.34) 에는 아래와 같은 정책 설정이 누락되어 있어 패치가 필요하다. 
-패치를 하지 않는 경우 카펜터가 프로비저닝한 노드가 클러스터에 조인되지 않는다. (노드 describe 시 Not Ready 상태)  
+### 추가 정책 설정 (eksctl 0.234.0 이상이면 필요 없음) ###
+예전 eksctl로 만든 클러스터에서는 Karpenter 1.8.1(EKS 1.34) 컨트롤러 역할에 아래 정책이 빠져 있어서, Karpenter가 프로비저닝한 노드가 클러스터에 조인되지 않았다(노드 describe 시 Not Ready 상태).
+eksctl 0.234.0에서는 이 권한이 이미 들어 있어 패치 없이도 GPU 노드가 조인되는 것을 확인했다. 먼저 아래 명령으로 eksctl이 붙인 관리형 정책(eksctl-KarpenterControllerPolicy-<클러스터>)에 권한이 있는지 보고, 없을 때만 패치한다.
+
+```
+ROLE=eksctl-${CLUSTER_NAME}-iamservice-role
+ARN=$(aws iam list-attached-role-policies --role-name ${ROLE} --query "AttachedPolicies[0].PolicyArn" --output text)
+VER=$(aws iam get-policy --policy-arn ${ARN} --query Policy.DefaultVersionId --output text)
+aws iam get-policy-version --policy-arn ${ARN} --version-id ${VER} --query PolicyVersion.Document --output json \
+  | grep -oE '"(eks:DescribeCluster|iam:CreateInstanceProfile)"' | sort -u
+```
+두 액션이 모두 나오면 아래 패치는 건너뛴다.
 
 * eksctl-infer-on-eks-iamservice-role 에 정책 추가(OIDC 정책 누락)
 ```
