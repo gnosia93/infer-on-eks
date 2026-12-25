@@ -206,3 +206,17 @@ sudo docker logs --tail 30 litellm-proxy
 * **질의 검사(DLP):** 고객 정보·내부 코드명 등이 질의에 섞여 나가지 않도록 전송 전에 검사합니다. (LiteLLM 가드레일, AgentCore Interceptor 위치)
 * **결과 도메인 제한:** 공식 문서 등 신뢰 도메인만 결과로 받아 검색 결과를 통한 프롬프트 인젝션 위험을 줄입니다.
 * **감사 로그:** 누가·언제·무엇을 검색했는지 남겨 사후 추적에 사용합니다.
+
+#### 참고 사례 (AWS 기술 블로그)
+
+| 글 | 관련 내용 |
+| :--- | :--- |
+| [GS리테일의 전사 AI Gateway 구축 사례 – 2부](https://aws.amazon.com/ko/blogs/tech/gsretail-aigateway-02/) | Claude Code·Cowork 의 `web_search` 서버 툴을 Bedrock 이 HTTP 400 으로 거부하는 문제를 LiteLLM 게이트웨이 + AgentCore Web Search 로 해결. Client Side(MCP 직접 연결) vs Server Side(게이트웨이에서 가로채기) 비교, Virtual Key 단위 검색 비용 집계 |
+| [GS리테일의 전사 AI Gateway 구축 사례 – 1부](https://aws.amazon.com/ko/blogs/tech/gsretail-aigateway-01/) | Bedrock 연결에서는 Web Search·Files·Memory 등 1P 기능을 쓸 수 없어 게이트웨이에서 보완한 배경 |
+| [Claude Apps Gateway on AWS 자세히 알아보기](https://aws.amazon.com/ko/blogs/tech/claude-apps-gateway-with-aws/) | Claude Apps Gateway 세션에서는 WebSearch 툴이 비활성화되는 제약 |
+| [AgentCore CLI로 AI 에이전트 개발부터 배포까지](https://aws.amazon.com/ko/blogs/tech/bedrock-agentcore-cli/) | `gateway-connector` 로 web-search 커넥터를 게이트웨이에 연결 |
+| [Amazon Bedrock 기반 Claude Code, 조직에서 안전하게 운영하기: LLM Gateway 구축 가이드](https://aws.amazon.com/ko/blogs/tech/bedrock-claude-code-llm-gw/) | Claude Code + Bedrock + LiteLLM 기본 구성 |
+| [Amazon Bedrock에서 LLM 게이트웨이의 두 사각지대 메우기](https://aws.amazon.com/ko/blogs/tech/amazon-bedrock-litellm-integration/) | Bedrock + LiteLLM 연동 시 호출자 식별·모델 거버넌스 |
+| [F&F의 LiteLLM 게이트웨이 운영 사례](https://aws.amazon.com/ko/blogs/tech/fnf-llm-gateway-on-amazon-bedrock/) | Bedrock 기반 LiteLLM 키 발급·비용 차단 운영 |
+
+> GS리테일은 LiteLLM `async_pre_call_hook` 으로 직접 구현했고, 이 문서는 LiteLLM 내장 `websearch_interception` 콜백을 사용합니다. 방향(Server Side)은 같습니다.
