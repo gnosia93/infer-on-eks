@@ -164,4 +164,12 @@ source ~/.zshrc
 claude
 ```
 
+### claude 설정 변경 ###
+```
+env | grep -E 'CLAUDE_CODE_USE_BEDROCK|AWS_'
+grep -n -E 'CLAUDE_CODE_USE_BEDROCK|AWS_|awsAuthRefresh|awsCredentialExport' \
+  ~/.claude/settings.json ~/.claude/settings.local.json .claude/settings*.json 2>/dev/null
+grep -n -E 'CLAUDE_CODE_USE_BEDROCK|AWS_' ~/.zshrc ~/.zprofile ~/.zshenv 2>/dev/null
+```
+
 
