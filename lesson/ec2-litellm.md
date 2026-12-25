@@ -85,6 +85,11 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
 ## 로컬 PC ##
 * ssh 설정
 ```
+Host llm-proxy
+  Hostname 54.180.218.232
+  User ec2-user
+  IdentityFile ~/.ssh/ec2_key
+  ServerAliveInterval 60
 Host lite-llm
     HostName <EC2 퍼블릭 IP>
     User ec2-user
