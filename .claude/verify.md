@@ -5,7 +5,7 @@
   - 확인된 오류 44건은 모두 레슨에 반영했고, 이 문서에서 삭제했습니다.
   - 경고 중 수정한 항목도 삭제했습니다.
 - 실측 반영: 2026-12-25 ssh-gate 테스트(C2~C11)
-  - 실측과 실행으로 확인한 항목(C6 측정값, S3 Express 로딩, Langfuse 배포, W4, W7, W10, W11, W12)은 레슨에 반영하고 이 문서에서 삭제했습니다.
+  - 실측과 실행으로 확인한 항목(C6 측정값, S3 Express 로딩, Langfuse 배포, W4, W7, W10, W11, W12, W13)은 레슨에 반영하고 이 문서에서 삭제했습니다.
 - 이 문서에 남은 것은 세 종류입니다.
   1. 아직 수정하지 않은 항목
   2. 실측이 필요한 항목
@@ -25,6 +25,7 @@
 | `10-llm-guardrail.md` | 실행 가능한 절차가 없음. 가드 모델 배포 매니페스트, `llama_guard_guardrail.py`가 없고 예시 모델이 Qwen2.5-72B임. Llama Guard는 HF gated 모델 | 설계 문서라 작성자가 범위를 정해야 함 |
 | `11.llm-observability-llmops.md` | Ingress(ALB + ACM, 도메인) 경로는 테스트하지 않음. port-forward 접속만 확인함 | ACM 인증서와 도메인이 없음 |
 | `model-gpu-sizing.md:14` | 모델명 `Qwen3.8-27B`가 실제 출시된 이름인지 확인되지 않음 | 근거 자료가 없어 그대로 둠 |
+| C14 TensorRT-LLM | readme가 다른 저장소(`eks-agentic-ai`)의 레슨을 가리켜 이번 테스트 범위에서 제외함 | 이 저장소의 파일이 아님 |
 | `2-create-eks.md:185` | CLB 관련 태그 설명이 부정확할 수 있음(`karpenter.sh/discovery`는 CLB와 무관) | 근거가 추론뿐이라 모호함 |
 | `a4-dra.md` | DRA 차트 버전을 AWS 문서 기준인 0.4.1로 둠. 업스트림 문서 사이트는 v0.5.1 | OCI 레지스트리에 0.5.1 차트가 있는지 확인하지 못함 |
 | `6-optimize-cold-start.md:5` | "GPU 사용률이 항상 100% 근처"는 과장된 표현임 | 대체할 근거 매뉴얼이 없음 |
@@ -53,7 +54,6 @@
 | W6 | `model-gpu-sizing.md:13` | "Gemma 4 31B는 Gemini Flash의 형제 모델" 주장의 근거 | `Gemma 4 Gemini relationship` |
 | W8 | `promptfoo-llm-benchmark.md:101` | `gemini-2.5-flash`가 `gemini-3.5-flash-lite`로 리다이렉트된다는 내용. promptfoo 문서에서만 확인했고 Google 공식 공지로는 확인하지 못함 | `gemini-2.5-flash deprecation redirect` |
 | W9 | `7-keda-prometheus.md:24` | EKS 제어 플레인 메트릭(`metrics.eks.amazonaws.com`)을 kube-prometheus-stack으로 수집하는 방법. 지금의 "수집 불가"가 구버전 정보인지 | `EKS control plane metrics prometheus scheduler controller-manager` |
-| W13 | `10-lws.md` | vLLM CPU 백엔드로 Ray 기반 멀티노드 파이프라인 병렬이 가능한지 | `vllm cpu backend multi-node pipeline parallel ray` |
 | W14 | `a6.diffusion-model-selection.md` | Artificial Analysis 리더보드 Elo 값 | `artificial analysis text to image leaderboard` |
 | W15 | `9-promptfoo-security.md` | promptfoo 전략 `jailbreak:hydra`의 존재 여부와 이름. `jailbreak:meta`, `jailbreak:composite`는 0.128.0 실행으로 확인함 | `promptfoo jailbreak:hydra strategy` |
 | W16 | `a3-gpu-trouble.md` | Llama 3 논문 수치(466/47/419, 수동 개입 3회, 유효 학습 시간 90% 이상). 에이전트 기억으로만 대조함 | arXiv 2407.21783 원문 |
