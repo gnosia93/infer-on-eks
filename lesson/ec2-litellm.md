@@ -112,7 +112,7 @@ ssh -fN lite-llm        # 터널만 백그라운드로 열기
 > pkill -f "ssh -fN lite-llm"
 > ```
 
-
+## claude 연동 ##
 * claude litellm 설정 - https://github.com/gnosia93/infer-on-eks/blob/main/lesson/claude-litellm.md
-
+* web search tool - https://github.com/gnosia93/infer-on-eks/blob/main/lesson/claude/websearch-tool.md
 
