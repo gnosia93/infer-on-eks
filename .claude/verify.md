@@ -41,6 +41,21 @@
 
 ---
 
+## 1-1. 재테스트 필요 항목 (2026-12-25 테스트 후 수정했지만 수정본 그대로는 실행하지 않음)
+
+전체를 다시 돌릴 필요는 없고, 아래 항목만 C2 → C7, C9, C11 순서로 확인한다. 클러스터 생성과 정리를 포함해 약 3시간 걸린다. 시작 전에 ssh-gate에 인스턴스 프로파일을 다시 붙여야 한다.
+
+| 장 | 파일 | 확인할 내용 |
+|---|---|---|
+| C1 | `cf/inf-vpc.yaml`, `1-create-vpc.md` | 키페어 파라미터를 뺀 스택 생성과 VS Code 서버 동작. 테스트에서는 C1을 건너뜀 (약 30분 추가) |
+| C5 | `5-litellm.md`, `5-istio.md` | Terminating 파드 대기 루프, 디버그 로그 확인 뒤 다시 보내는 요청 |
+| C6 | `6-optimize-s3.md` | AZ ID와 서브넷 조회 명령, `put-role-policy`(s3express), 디렉터리 버킷 정리 명령 |
+| C7 | `7-keda-autoscaling-test.md` | CONCURRENCY=10에서 레플리카가 2에 머무는지 |
+| C9 | `9-promptfoo-security.md` | `curl https://mise.run \| sh` 설치, `promptfoo config set email`, 이메일 등록 뒤 레슨 설정 그대로의 전체 스캔(588개). 업무 이메일은 사용자가 정한다 |
+| C11 | `11.llm-observability-llmops.md` | 설치 전에 ng-x86을 3대로 늘리는 명령을 레슨 순서대로 실행 |
+
+---
+
 ## 2. WebSearch 재검증 필요 항목
 
 이번 검증 환경에서는 WebSearch를 쓸 수 없어서, 이미 아는 공식 URL을 직접 열어(WebFetch, curl) 확인했습니다. 아래는 **자료가 어디 있는지 모르거나, "없다"는 것을 확인해야 하거나, 최신 소식과 교차 확인이 필요한** 항목입니다.
