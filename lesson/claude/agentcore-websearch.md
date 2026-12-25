@@ -1,5 +1,23 @@
 ## Claude Code WebSearch - Bedrock AgentCore Web Search 연동 ##
 
+### 왜 따로 붙여야 하나 ###
+
+| 도구 | 하는 일 | Bedrock 에서 |
+| :--- | :--- | :--- |
+| WebSearch | 키워드로 **어디에 있는지 찾음** (제목·URL 목록). 페이지 내용은 가져오지 않음 | ❌ 미지원 |
+| WebFetch | 주소를 아는 페이지의 **내용을 읽음** | ✅ 사용 가능 |
+
+* Claude Code 의 WebSearch 는 Anthropic 의 웹 검색 백엔드에서 실행되는 서버 측 기능이며, 공식 문서에 "WebSearch isn't available on Amazon Bedrock" 으로 명시되어 있습니다. ([Claude Code tools reference](https://code.claude.com/docs/en/tools-reference.md), [Bedrock tool use](https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-anthropic-claude-messages-tool-use.html): "`web_search_20250305` server tool is not supported on Amazon Bedrock")
+* 즉 Bedrock 환경에서는 URL 을 알고 있는 페이지만 읽을 수 있고, 모르는 자료·최신 정보는 찾을 수 없습니다. 검색이 필요하면 MCP 검색 서버를 붙이거나, 이 문서처럼 게이트웨이(LiteLLM)에서 AgentCore Web Search 로 대신 처리합니다.
+
+| Claude Code 엔드포인트 | 웹 검색 | 비용 |
+| :--- | :--- | :--- |
+| Claude API, Claude Platform on AWS, Google Cloud, Microsoft Foundry | ✅ 제공 | Claude API 기준 1,000 건당 $10 + 토큰 비용 ([Web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)) |
+| Amazon Bedrock | ❌ 미제공 | — |
+| Bedrock + AgentCore Web Search (이 문서) | ✅ 직접 연동 | 월 5,000 건 무료, 이후 1,000 건당 $7 |
+
+### 설정 ###
+
 LiteLLM 설정만으로는 동작하지 않습니다. AWS 에 AgentCore Gateway 를 먼저 만들어야 합니다.
 
 ```
@@ -168,7 +186,23 @@ sudo docker logs --tail 30 litellm-proxy
 
 | 항목 | 내용 |
 | :--- | :--- |
-| 리전 | Web Search Tool 은 서울(`ap-northeast-2`) 미지원. `us-east-1`, `us-west-2`, `ap-northeast-1`(도쿄) 등에 Gateway 생성. EC2 가 서울에 있어도 무관 |
+| 리전 | Web Search Tool 지원 리전: `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-west-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-northeast-1`(도쿄), `us-gov-west-1`. 서울(`ap-northeast-2`)은 미지원 ([Web Search Tool 문서](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-target-connector-web-search-tool.html)). Bedrock 모델 리전과 같을 필요는 없으며 EC2 가 서울에 있어도 무관 |
+| 질의 제한 | 질의 1회 최대 200자, 결과 1~25개 (기본 10개). 질의는 AWS 밖 서드파티 검색엔진으로 나가지 않음 |
 | 비용 | 매월 5,000 건 무료, 이후 1,000 건당 $7.00 (건당 $0.007). 무료량은 상용 리전 전체와 같은 AWS Organization 계정끼리 공유. Gateway 호출(InvokeTool)은 1,000 건당 $0.005 별도 ([요금](https://aws.amazon.com/bedrock/agentcore/pricing/)). AWS Budgets 에 zero-spend budget 을 만들어 알림 설정 권장 |
 | 출처 표시 | 이용 약관상 검색 결과를 사용자에게 보여 줄 때 출처 링크를 함께 표시해야 함 |
 | LiteLLM 버전 | v1.81.0 이상 필요. 단, 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv) 때문에 v1.108.35(LTS) 이상 또는 v1.112.9 이상 사용 권장 |
+
+#### 보안 통제 (필터링 · 로깅)
+
+검색 질의에는 사용자가 묻는 내용이 그대로 담기므로, 보안이 중요한 환경에서는 검색 기능도 필터링하고 기록합니다. 이 구성(Claude Code → LiteLLM → AgentCore)에서는 다음 지점에서 통제할 수 있습니다.
+
+| 계층 | 필터링 / 차단 | 로깅 / 감사 |
+| :--- | :--- | :--- |
+| Claude Code | `permissions.deny: ["WebSearch"]`, `WebFetch(domain:...)` 도메인 허용/차단. 관리형 설정(managed settings)으로 전사 강제 | PreToolUse hook 으로 호출 기록·차단, OpenTelemetry 로 도구 사용 수집 |
+| LiteLLM | 가드레일로 요청·응답 검사 ([10-llm-guardrail](../10-llm-guardrail.md)) | 중앙 로깅, 키별 사용량 추적 |
+| AgentCore Gateway | 타겟 단위 도메인 include/exclude 목록 (에이전트에게 보이지 않음), Cedar 정책 엔진, Interceptor 로 매 호출 커스텀 코드 실행 | Interceptor 에서 질의 기록, CloudWatch 관측 |
+| 네트워크 | Egress 프록시·방화벽으로 나가는 도메인 제한 | 프록시 접근 로그 |
+
+* **질의 검사(DLP):** 고객 정보·내부 코드명 등이 질의에 섞여 나가지 않도록 전송 전에 검사합니다. (LiteLLM 가드레일, AgentCore Interceptor 위치)
+* **결과 도메인 제한:** 공식 문서 등 신뢰 도메인만 결과로 받아 검색 결과를 통한 프롬프트 인젝션 위험을 줄입니다.
+* **감사 로그:** 누가·언제·무엇을 검색했는지 남겨 사후 추적에 사용합니다.
