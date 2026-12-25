@@ -66,7 +66,7 @@ sudo nerdctl push my-registry/llm-serving-dlc:v1-soci
 > **💡 성능 튜닝 팁:** DLC처럼 파일 수가 많고 레이어가 큰 경우 `--min-layer-size`(인덱싱할 최소 레이어 크기)나 `--span-size`(파일 분할 단위, 기본 4MB) 옵션을 워크로드의 I/O 패턴에 맞게 조정하면 부팅 속도를 더욱 최적화할 수 있습니다.
 
 ### Step 2: 런타임 환경 구성 (`containerd`)
-워커 노드에서 `containerd`가 기본 `overlayfs` 대신 `soci` 스냅샷터를 사용하도록 설정합니다. (AWS Fargate/Lambda 환경에서는 별도 노드 설정 없이 인덱스만 ECR에 있으면 자동 적용되며, EKS나 일반 K8s에서는 노드 설정이 필요합니다.)
+워커 노드에서 `containerd`가 기본 `overlayfs` 대신 `soci` 스냅샷터를 사용하도록 설정합니다. (Amazon ECS on AWS Fargate(Linux 플랫폼 버전 1.4.0)에서는 별도 노드 설정 없이 SOCI 인덱스만 ECR에 있으면 자동 적용됩니다. Lambda는 SOCI를 쓰지 않으며, EKS나 일반 K8s에서는 노드에 soci-snapshotter를 직접 설정해야 합니다.)
 
 ```toml
 # /etc/containerd/config.toml 예시 (containerd 2.x, SOCI 공식 문서 기준)

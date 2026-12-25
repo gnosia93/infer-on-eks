@@ -164,4 +164,4 @@ Karpenter Balloon Pod와 SOCI를 결합하면 전체 Cold Start 타임라인이 
 2. **인스턴스 스토어(NVMe) 활용 권장:**
    `soci-snapshotter`는 FUSE 파일시스템 기반으로 동작하며 로컬 디스크에 캐싱합니다. `g5`나 `p4d` 인스턴스에 기본 제공되는 고속 로컬 NVMe SSD에 `/var/lib/soci-snapshotter-grpc` 경로를 마운트하면 I/O 성능을 극대화할 수 있습니다.
 3. **레지스트리 호환성 확인:**
-   Amazon ECR은 SOCI 인덱스를 네이티브로 지원하지만, 온프레미스나 사설 레지스트리를 사용하는 경우 **OCI 1.1(Referrers API) 및 HTTP Range Request**를 지원하는지(예: Harbor v2.8+, Zot 등) 사전 확인이 필요합니다.
+   Amazon ECR은 SOCI 인덱스를 네이티브로 지원하지만, 온프레미스나 사설 레지스트리를 사용하는 경우 **OCI 이미지 인덱스(멀티 아키텍처 이미지)와 HTTP Range 요청**을 지원하는지 사전 확인이 필요합니다. SOCI Index Manifest v2는 인덱스가 이미지 안에 묶여 있어 Referrers API가 없어도 됩니다(Referrers API는 v1 인덱스를 찾을 때만 쓰입니다).

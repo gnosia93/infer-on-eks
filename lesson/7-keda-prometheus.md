@@ -21,7 +21,8 @@ kubectl create secret generic grafana-admin -n monitoring \
   --from-literal=admin-password="$(openssl rand -base64 18)"
 
 cat > kps-values.yaml <<'EOF'
-# EKS 컨트롤 플레인은 AWS가 관리하므로 아래 컴포넌트는 수집할 수 없다
+# EKS에서는 스케줄러·컨트롤러 매니저·etcd 파드에 직접 접근할 수 없으므로 차트 기본 수집은 끈다.
+# (1.28 이상에서는 metrics.eks.amazonaws.com API로 스케줄러·컨트롤러 매니저 지표를 따로 수집할 수 있다. etcd는 불가)
 kubeControllerManager:
   enabled: false
 kubeScheduler:

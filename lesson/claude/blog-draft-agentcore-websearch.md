@@ -217,7 +217,7 @@ EC2 역할도, Bedrock 호출 경로도 바뀌지 않고, 장기 액세스 키�
 
 | 함정 | 내용 |
 | :--- | :--- |
-| **LiteLLM 버전** | `search_provider: agentcore`는 **v1.99.0부터**입니다. 또한 Critical 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv)가 있으니 **v1.108.35(LTS) 이상 또는 v1.112.9 이상**을 사용하세요 |
+| **LiteLLM 버전** | `search_provider: agentcore`는 **v1.99.0부터**입니다. 또한 Critical 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv)가 있으니 **v1.108.35(LTS), v1.112.9, v1.113.7, v1.114.1 이상 패치 버전 또는 v1.115.x**를 사용하세요 |
 | **콘솔에서는 IAM 인증 Gateway를 만들 수 없음** | 콘솔의 Inbound Auth 선택지는 Cognito와 기존 IdP(JWT)뿐입니다. CLI(CloudShell)로 만듭니다 |
 | **서울 리전 미지원** | Web Search 지원 리전은 `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-west-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-northeast-1`, `us-gov-west-1`입니다([문서](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-target-connector-web-search-tool.html)). Bedrock 모델 리전과 같을 필요는 없습니다 |
 | **질의 제한** | 질의 1회 최대 200자, 결과 1~25개(기본 10개)입니다 |

@@ -19,7 +19,7 @@
 | 위치 | 내용 | 수정하지 않은 이유 |
 |---|---|---|
 | `2-create-eks.md:63`, `3-gpu.md:7` | K8s 1.34는 2026-12-02에 표준 지원이 끝나 연장 지원 비용이 발생함. 1.35로 올리려면 Karpenter 1.9 이상이 필요함 | 버전 상향은 Karpenter 업그레이드와 테스트가 필요함 |
-| `cf/inf-vpc.yaml:191-299` | IAM 정책에 `ec2:DeleteSecurityGroup`, `ec2:TerminateInstances`, `iam:CreateServiceLinkedRole` 등이 없어 eksctl 삭제가 실패할 수 있음. `ec2:AuthorizeSecurityGroupIngress`가 중복됨 | 실제로 필요한 최소 권한을 eksctl 생성/삭제로 확인해야 함 |
+| `cf/inf-vpc.yaml:185-290` | eksctl 최소 IAM 문서(github.com/eksctl-io/eksctl `userdocs/src/usage/minimum-iam-policies.md`)를 근거로 SG 삭제·Revoke, `ec2:TerminateInstances`, `iam:CreateServiceLinkedRole`, `s3:DeleteBucket` 등을 추가하고 중복을 지움 | C1을 건너뛰어 이 역할로 eksctl 생성·삭제를 실행해 보지 않음. 1-1의 C1 재테스트에서 확인 |
 | `cf/inf-vpc.yaml:374-375` | UserData의 `sleep 5` 뒤에 `config.yaml`을 수정하는데, 그때 파일이 아직 없을 수 있음(경쟁 조건) | 부팅 타이밍 테스트가 필요함 |
 | `9-promptfoo-security.md` | 레슨 설정 그대로의 전체 스캔(588개)은 실행하지 못함. promptfoo 이메일 등록이 필요함. 로컬 gemma로 생성·채점한 축소 스캔(10개)만 통과 | 이메일은 사용자 정보라 테스트에서 넣지 않음 |
 | `10-llm-guardrail.md` | 실행 가능한 절차가 없음. 가드 모델 배포 매니페스트, `llama_guard_guardrail.py`가 없고 예시 모델이 Qwen2.5-72B임. Llama Guard는 HF gated 모델 | 설계 문서라 작성자가 범위를 정해야 함 |
@@ -50,23 +50,14 @@
 
 ---
 
-## 2. WebSearch 재검증 필요 항목
+## 2. 출처 재확인 결과 남은 항목
 
-이번 검증 환경에서는 WebSearch를 쓸 수 없어서, 이미 아는 공식 URL을 직접 열어(WebFetch, curl) 확인했습니다. 아래는 **자료가 어디 있는지 모르거나, "없다"는 것을 확인해야 하거나, 최신 소식과 교차 확인이 필요한** 항목입니다.
+W1~W22는 1차 출처(공식 문서, GitHub API, 레지스트리, 논문, 데이터시트)로 확인해 레슨에 반영했다. WebSearch는 프록시가 거부해서 curl, WebFetch, GitHub API로 찾았다. 남은 항목은 다음과 같다.
 
-| # | 위치 | 확인할 내용 | 검색 키워드 예시 |
+| # | 위치 | 상태 | 찾아본 곳 |
 |---|---|---|---|
-| W2 | `llm-coldstart-soci-blog-outline.md:66` | "AWS Fargate/Lambda에 SOCI 자동 적용" 사실 여부. 알려진 것은 ECS on Fargate뿐임 | `SOCI lazy loading Lambda`, `SOCI Fargate support` |
-| W3 | `llm-coldstart-soci-karpenter-v2.md:161` | SOCI Index Manifest v2가 프라이빗 레지스트리에 Referrers API 지원을 요구하는지 | `soci index manifest v2 registry requirements` |
-| W9 | `7-keda-prometheus.md:24` | EKS 제어 플레인 메트릭(`metrics.eks.amazonaws.com`)을 kube-prometheus-stack으로 수집하는 방법. 지금의 "수집 불가"가 구버전 정보인지 | `EKS control plane metrics prometheus scheduler controller-manager` |
-| W14 | `a6.diffusion-model-selection.md` | Artificial Analysis 리더보드 Elo 값 | `artificial analysis text to image leaderboard` |
-| W16 | `a3-gpu-trouble.md` | Llama 3 논문 수치(466/47/419, 수동 개입 3회, 유효 학습 시간 90% 이상). 에이전트 기억으로만 대조함 | arXiv 2407.21783 원문 |
-| W17 | `12-gpu-selection.md` | L40S와 RTX 6000 Ada 데이터시트 수치. 이 두 GPU는 데이터시트를 직접 가져오지 않음 | `L40S datasheet`, `RTX 6000 Ada datasheet` |
-| W18 | `a3-gpu-trouble.md` 또는 `12-gpu-selection.md` | L40S 85°C 스로틀 수치 | `L40S thermal throttle temperature` |
-| W20 | `cf/inf-vpc.yaml` | eksctl 클러스터 생성·삭제에 필요한 최소 IAM 권한(§1 IAM 항목의 근거) | `eksctl minimum iam policies` |
-| W22 | `lesson/claude/*` | 최초 검증 이후 추가된 파일 전체(AgentCore 웹 검색, Claude 웹 검색 도구, LiteLLM 컨테이너 업데이트) | — |
-
----
+| W14 | `a6.diffusion-model-selection.md` "2. 오픈 웨이트 모델 정리" | 표는 "2026년 11월 기준" 스냅샷이라 그대로 둠. 2026-12-25에 다시 보니 점수가 ±6점 안에서 바뀌었고(신뢰구간 ±10~16 안), ERNIE-Image, HunyuanImage 3.0, Qwen-Image-Edit-2511은 오픈 웨이트 보드에서 빠짐. 새 1위는 Ming-Image-0.2-Design(1094, 2026-11). 표를 갱신할지, 새 모델의 라이선스를 넣을지는 작성자 판단 | artificialanalysis.ai/image/leaderboard/text-to-image/open-weights, /editing/open-weights |
+| W18 | `11.gpu-monitoring.md:46,325,347` | L40S 스로틀링 공식 온도는 없음. 46행은 "운영상 경고 기준"으로 고치고 `nvidia-smi -q -d TEMPERATURE`로 확인하게 함. 325, 347행의 85°C 알림 기준은 운영 기준이라 그대로 둠 | NVIDIA L40S Product Brief PB-11470-001_v02(PNY 미러), forums.developer.nvidia.com/t/346424 |
 
 ## 3. 참고: 이번에 적용한 수정의 성격
 

@@ -194,7 +194,7 @@ Langfuse UI 의 **Tracing** 에서 `langfuse-test` 트레이스와 토큰·비�
 | 항목 | 내용 |
 | :--- | :--- |
 | 업그레이드 | `docker compose down` 후 `docker compose up -d --pull always`. **Langfuse 서버를 먼저 올리고 LiteLLM 을 올립니다** (LiteLLM 문서 권고) |
-| 버전 | Langfuse 서버 3.63.0 이상 필요. LiteLLM 은 보안 권고 반영 버전(v1.108.35 LTS 이상 또는 v1.112.9 이상) 사용 |
+| 버전 | Langfuse 서버 3.63.0 이상 필요. LiteLLM 은 보안 권고 반영 버전(v1.108.35(LTS), v1.112.9, v1.113.7, v1.114.1 이상 패치 버전 또는 v1.115.x) 사용 |
 | 백업 | Postgres·ClickHouse·MinIO 볼륨을 직접 백업 (EBS 스냅샷 등) |
 | 비용 | 사용하지 않을 때는 Langfuse EC2 를 중지 |
 | 개인정보 | 프롬프트·응답이 그대로 저장되므로 보존 기간과 접근 권한을 정합니다. 내용을 남기면 안 되면 `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` 를 설정하지 않습니다 |

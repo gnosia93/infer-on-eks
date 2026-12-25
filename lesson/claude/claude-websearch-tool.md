@@ -5,7 +5,7 @@ LiteLLM 의 `websearch_interception` 을 켜면 LiteLLM 이 WebSearch 요청을 
 
 > [!NOTE]
 > Bash, Read, Edit 같은 다른 tool 은 로컬 PC 에서 실행되므로 이 설정과 관계없습니다.
-> LiteLLM v1.81.0 이상이 필요합니다.
+> LiteLLM v1.81.0 이상이 필요합니다. (방법 2 AgentCore는 v1.99.0 이상)
 
 #### 방법 1: DuckDuckGo (API 키 불필요)
 
@@ -35,11 +35,11 @@ general_settings:
 
 #### 방법 2: Bedrock AgentCore Web Search (AWS 내부 처리)
 
-검색 트래픽이 AWS 밖으로 나가지 않고 EC2 IAM 역할로 인증합니다. 비용은 1,000건당 $7 이며 AWS 요금으로 청구됩니다.
+검색 트래픽이 AWS 밖으로 나가지 않고 EC2 IAM 역할로 인증합니다. 비용은 매월 5,000건 무료, 이후 1,000건당 $7 이며, Gateway 호출 요금(1,000건당 $0.005)과 함께 AWS 요금으로 청구됩니다.
 
 사전 준비:
-1. AgentCore 콘솔에서 `web-search` connector target 이 있는 Gateway 생성 (인증 방식 AWS_IAM), MCP endpoint URL 복사
-2. EC2 IAM 역할에 Gateway 호출 권한(`bedrock-agentcore:InvokeGateway`) 추가 ([AgentCore 문서](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/built-in-tools-web-search.html)에서 권한 이름 확인)
+1. `web-search` connector target 이 있는 Gateway 를 CLI(`aws bedrock-agentcore-control create-gateway --authorizer-type AWS_IAM`)로 생성하고 MCP endpoint URL 복사. 콘솔에는 IAM 인증 선택지가 없습니다. ([상세 절차](agentcore-websearch.md))
+2. EC2 IAM 역할에 Gateway 호출 권한(`bedrock-agentcore:InvokeGateway`) 추가 ([AgentCore 문서](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-add-target-api-target-config.html#gateway-add-target-api-connector-web-search))
 
 `~/litellm/config.yaml` 의 `litellm_settings`, `search_tools` 를 다음으로 바꿉니다.
 

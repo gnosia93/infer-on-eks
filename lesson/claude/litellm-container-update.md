@@ -52,17 +52,18 @@ if [ "$CUR_ID" != "none" ]; then
   docker rename "$NAME" "${NAME}-old"
 fi
 
-run_container
-if healthy; then
+if run_container && healthy; then
   echo "교체 완료."
   docker rm "${NAME}-old" > /dev/null 2>&1 || true
   docker image prune -f > /dev/null
 else
   echo "새 버전 기동 실패. 이전 버전으로 복구." >&2
   docker logs --tail 50 "$NAME" >&2 || true
-  docker rm -f "$NAME" > /dev/null
-  docker rename "${NAME}-old" "$NAME"
-  docker start "$NAME" > /dev/null
+  docker rm -f "$NAME" > /dev/null 2>&1 || true
+  if [ "$CUR_ID" != "none" ]; then
+    docker rename "${NAME}-old" "$NAME"
+    docker start "$NAME" > /dev/null
+  fi
   exit 1
 fi
 EOF
