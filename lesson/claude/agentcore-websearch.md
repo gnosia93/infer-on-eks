@@ -8,8 +8,10 @@ Claude Code → LiteLLM (EC2) → AgentCore Gateway (MCP) → Web Search Tool
 ```
 
 > [!NOTE]
-> 1~3단계는 리소스를 만드는 작업이라 EC2 역할로는 권한이 부족합니다.
-> AWS 콘솔 우측 상단의 **CloudShell** 에서 콘솔 로그인 권한으로 실행합니다.
+> 1~4단계는 리소스를 만드는 작업이라 EC2 역할로는 권한이 부족합니다.
+> AWS 콘솔 우측 상단의 **CloudShell** 에서 콘솔 로그인 권한으로 실행합니다. (리전은 `us-east-1`)
+>
+> EC2 역할은 **수정하지 않습니다.** EC2 역할이 Gateway 를 호출할 수 있도록 4단계에서 Gateway 쪽에 리소스 정책을 붙입니다.
 
 #### 1. Gateway 서비스 역할 생성
 
@@ -63,9 +65,21 @@ aws bedrock-agentcore-control create-gateway \
   --region $REGION
 ```
 
-출력의 `gatewayId` 와 `gatewayUrl` 을 복사해 둡니다.
+Gateway ID 는 직접 정하는 값이 아니라 생성 시 자동으로 부여됩니다. 출력의 `gatewayId`, `gatewayArn`, `gatewayUrl` 을 복사해 둡니다. 나중에 다시 확인하려면 다음 명령을 사용합니다.
 
-> 옵션 이름이 맞지 않으면 `aws bedrock-agentcore-control create-gateway help` 로 확인하거나, AgentCore 콘솔 **Gateways → Create gateway** 에서 인증 방식을 IAM 으로 선택해 생성합니다.
+```
+aws bedrock-agentcore-control list-gateways --region $REGION
+
+GATEWAY_ID=$(aws bedrock-agentcore-control list-gateways --region $REGION \
+  --query "items[?name=='litellm-websearch'].gatewayId" --output text)
+
+aws bedrock-agentcore-control get-gateway --gateway-identifier "$GATEWAY_ID" --region $REGION \
+  --query "{arn:gatewayArn,url:gatewayUrl,status:status}"
+```
+
+> [!NOTE]
+> [콘솔 생성 가이드](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-create-console.html)의 **Inbound Auth** 선택지는 Cognito 빠른 생성과 기존 IdP(JWT) 두 가지뿐이고, IAM(SigV4) 선택지는 없습니다. IAM 인증 Gateway 는 위처럼 CLI(CloudShell)로 생성합니다. 콘솔은 생성된 Gateway 의 ID·URL·타겟 상태를 확인하는 용도로 사용합니다.
+> 옵션 이름이 맞지 않으면 `aws bedrock-agentcore-control create-gateway help` 로 확인합니다.
 
 #### 3. Web Search 타겟 추가
 
@@ -83,17 +97,44 @@ aws bedrock-agentcore-control create-gateway-target \
 aws bedrock-agentcore-control list-gateway-targets --gateway-identifier "$GATEWAY_ID" --region $REGION
 ```
 
-#### 4. EC2 IAM 역할에 Gateway 호출 권한 추가
+#### 4. Gateway 리소스 정책으로 EC2 역할 허용
 
-LiteLLM(EC2 역할)이 Gateway 를 호출하므로 호출하는 쪽에도 권한이 필요합니다. 기존 EC2 역할에 추가합니다.
+LiteLLM 은 EC2 역할로 Gateway 를 호출합니다. EC2 역할을 수정하는 대신 Gateway 에 리소스 기반 정책을 붙여 EC2 역할의 호출을 허용합니다. [AWS 문서](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/resource-based-policies.html)의 정책 평가 규칙상 IAM 정책에 내용이 없어도(Silent) 리소스 정책이 허용하면 호출이 허용됩니다.
 
-```json
-{
-  "Effect": "Allow",
-  "Action": "bedrock-agentcore:InvokeGateway",
-  "Resource": "arn:aws:bedrock-agentcore:us-east-1:<계정ID>:gateway/<GATEWAY_ID>"
-}
 ```
+LiteLLM (EC2 역할, 수정 없음) → Gateway [리소스 정책: EC2 역할 허용] → (서비스 역할) → Web Search
+```
+
+EC2 에서 `aws sts get-caller-identity` 를 실행하면 `arn:aws:sts::<계정ID>:assumed-role/<EC2역할명>/i-xxxx` 형식으로 역할명을 확인할 수 있습니다.
+
+```
+GATEWAY_ARN=$(aws bedrock-agentcore-control get-gateway --gateway-identifier "$GATEWAY_ID" \
+  --region $REGION --query gatewayArn --output text)
+
+cat > gw-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::$ACCOUNT_ID:role/<EC2역할명>" },
+    "Action": "bedrock-agentcore:InvokeGateway",
+    "Resource": "$GATEWAY_ARN"
+  }]
+}
+EOF
+
+aws bedrock-agentcore-control put-resource-policy \
+  --resource-arn "$GATEWAY_ARN" --policy file://gw-policy.json --region $REGION
+
+# 확인
+aws bedrock-agentcore-control get-resource-policy --resource-arn "$GATEWAY_ARN" --region $REGION
+```
+
+* `Resource` 에는 Gateway 의 정확한 ARN 을 넣습니다. `"*"` 는 검증 오류가 납니다.
+* 리소스 정책은 문서상 CLI / SDK 로 관리합니다. (콘솔 방법은 문서에 없음)
+* 실행하는 사용자에게 `bedrock-agentcore:PutResourcePolicy` 권한이 필요합니다.
+* 다음 경우에는 리소스 정책으로도 허용되지 않습니다: 조직 SCP 가 `bedrock-agentcore` 를 막는 경우, EC2 역할 정책에 명시적 Deny 가 있는 경우. EC2 역할에 permissions boundary 가 걸려 있어도 막힐 수 있습니다.
+* EC2 역할을 수정할 수 있는 환경이라면 리소스 정책 대신 EC2 역할에 `bedrock-agentcore:InvokeGateway` (Resource: Gateway ARN) 를 추가해도 됩니다.
 
 #### 5. LiteLLM 설정 및 재시작
 
@@ -113,6 +154,9 @@ search_tools:
       api_base: <2단계의 gatewayUrl>      # https://<id>.gateway.bedrock-agentcore.us-east-1.amazonaws.com/mcp
 ```
 
+* AWS 키를 넣지 않으면 LiteLLM 이 기본 자격 증명 체인(환경변수 → 프로파일 → EC2 인스턴스 역할)으로 SigV4 서명합니다. ([LiteLLM 문서](https://docs.litellm.ai/docs/search/agentcore))
+* LiteLLM 이 호출하는 도구 이름 기본값은 `web-search-tool___WebSearch` 입니다. 3단계 타겟 이름을 `web-search-tool` 이 아닌 다른 이름으로 만들었다면 `litellm_params` 에 `tool_name: <타겟이름>___WebSearch` 를 지정합니다.
+
 ```
 sudo docker restart litellm-proxy
 sudo docker logs --tail 30 litellm-proxy
@@ -125,6 +169,6 @@ sudo docker logs --tail 30 litellm-proxy
 | 항목 | 내용 |
 | :--- | :--- |
 | 리전 | Web Search Tool 은 서울(`ap-northeast-2`) 미지원. `us-east-1`, `us-west-2`, `ap-northeast-1`(도쿄) 등에 Gateway 생성. EC2 가 서울에 있어도 무관 |
-| 비용 | 매월 무료 검색량 제공 후 과금. AWS Budgets 에 zero-spend budget 을 만들어 알림 설정 권장 |
+| 비용 | 매월 5,000 건 무료, 이후 1,000 건당 $7.00 (건당 $0.007). 무료량은 상용 리전 전체와 같은 AWS Organization 계정끼리 공유. Gateway 호출(InvokeTool)은 1,000 건당 $0.005 별도 ([요금](https://aws.amazon.com/bedrock/agentcore/pricing/)). AWS Budgets 에 zero-spend budget 을 만들어 알림 설정 권장 |
 | 출처 표시 | 이용 약관상 검색 결과를 사용자에게 보여 줄 때 출처 링크를 함께 표시해야 함 |
-| LiteLLM 버전 | v1.81.0 이상 필요 |
+| LiteLLM 버전 | v1.81.0 이상 필요. 단, 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv) 때문에 v1.108.35(LTS) 이상 또는 v1.112.9 이상 사용 권장 |
