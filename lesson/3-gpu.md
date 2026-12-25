@@ -66,9 +66,9 @@ spec:
         name: gpu
       expireAfter: 720h # 30 * 24h = 720h
       taints:
-      - key: "nvidia.com/gpu"            # nvidia-device-plugin 데몬은 nvidia.com/gpu=present:NoSchedule 테인트를 Tolerate 한다. 
-        value: "present"                 # value 값으로 present 와 다른값을 설정하면 nvidia-device-plugin 이 동작하지 않는다 (GPU를 찾을 수 없다)   
-        effect: NoSchedule               # nvidia-device-plugin 이 GPU 를 찾으면 Nvidia GPU 관련 각종 테인트와 레이블 등을 노드에 할당한다.  
+      - key: "nvidia.com/gpu"            # nvdp 차트의 NFD worker 는 nvidia.com/gpu=present:NoSchedule 테인트만 Tolerate 한다 (device plugin 데몬 자체는 Exists 로 모든 값을 허용). 
+        value: "present"                 # value 값으로 present 와 다른값을 설정하면 NFD 레이블이 붙지 않아, 이 레이블을 nodeAffinity 로 요구하는 nvidia-device-plugin 이 배치되지 않는다 (GPU를 찾을 수 없다)   
+        effect: NoSchedule               # device plugin 은 테인트를 추가하지 않는다. GPU 관련 레이블은 NFD 와 GFD 가 노드에 할당한다.  
   limits:
     cpu: 1000
   disruption:
@@ -153,18 +153,17 @@ gpu-pod 의 로그를 조회한다.
 ```
 kubectl logs gpu-pod
 ```
-[출력]
+[출력] (예시 출력 - g6.xlarge(L4, amd64) 기준. 드라이버/CUDA 버전은 노드 AMI 에 따라 다르며, CUDA 13.x 이미지는 R580 이상 드라이버가 필요하다)
 ```
-Wed Dec 10 06:44:46 2025       
 +-----------------------------------------------------------------------------------------+
-| NVIDIA-SMI 570.195.03             Driver Version: 570.195.03     CUDA Version: 13.0     |
+| NVIDIA-SMI 580.95.05              Driver Version: 580.95.05      CUDA Version: 13.0     |
 |-----------------------------------------+------------------------+----------------------+
 | GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
 | Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
 |                                         |                        |               MIG M. |
 |=========================================+========================+======================|
-|   0  NVIDIA T4G                     On  |   00000000:00:1F.0 Off |                    0 |
-| N/A   49C    P8              9W /   70W |       0MiB /  15360MiB |      0%      Default |
+|   0  NVIDIA L4                      On  |   00000000:31:00.0 Off |                    0 |
+| N/A   27C    P8             11W /   72W |       0MiB /  23034MiB |      0%      Default |
 |                                         |                        |                  N/A |
 +-----------------------------------------+------------------------+----------------------+
                                                                                          
@@ -243,11 +242,11 @@ spec:
 #      effect: "NoSchedule"        
   containers:
     - name: efa-container                               # public.ecr.aws/deep-learning-containers/pytorch-training:2.8.0-gpu-py312-cu129-ubuntu22.04-ec2-v1.0 
-      image: public.ecr.aws/hpc-cloud/nccl-tests:latest           # EFA 드라이버와 NCCL 테스트 도구가 포함된 이미지 사용 (NVIDIA 공식 이미지 권장)
+      image: public.ecr.aws/hpc-cloud/nccl-tests:latest           # EFA 드라이버와 NCCL 테스트 도구가 포함된 이미지 사용 (AWS 가 배포하는 이미지)
       command: ["/bin/bash", "-c", "sleep infinity"]
       resources:
         limits:
-          vpc.amazonaws.com/efa: 1                      # EFA 장치를 파드에 직접 할당 (VPC CNI가 이 장치를 인식함)
+          vpc.amazonaws.com/efa: 1                      # EFA 장치를 파드에 직접 할당 (EFA 디바이스 플러그인이 이 리소스를 광고함)
           nvidia.com/gpu: 1                             # GPU 인스턴스인 경우
       securityContext:
         capabilities:                                   # EFA 통신을 위해 메모리 잠금 권한 필요

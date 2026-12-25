@@ -42,21 +42,22 @@ Cold Start 시간을 세부 단계별로 분석해 보면 다음과 같습니다
 
 ### 핵심 구성 요소
 * **`soci-snapshotter`:** 워커 노드의 컨테이너 런타임(`containerd`)에 연동되는 스냅샷 플러그인으로, FUSE 파일시스템을 통해 원격 레지스트리의 이미지 레이어를 로컬 디스크처럼 마운트합니다.
-* **OCI Referrers API (OCI 1.1 표준):** 생성된 SOCI 인덱스를 원본 컨테이너 이미지와 연결(매핑)하여 레지스트리에 저장하기 위해 사용됩니다.
+* **SOCI Index Manifest v2:** `soci convert`가 원본 이미지와 SOCI 인덱스를 하나의 SOCI-enabled 이미지로 묶습니다. (기존 v1 방식은 OCI Referrers API로 인덱스를 원본 이미지에 연결했지만, v0.10.0부터 기본 비활성화)
 
 ---
 
 ## 4. 실전 적용 가이드 (Hands-on)
 
 ### Step 1: SOCI 인덱스 생성 및 레지스트리 푸시
-기존에 빌드된 DLC 이미지에 대해 `soci` CLI를 사용하여 인덱스를 생성하고 레지스트리에 푸시합니다.
+기존에 빌드된 DLC 이미지를 `soci convert`로 SOCI 인덱스가 포함된 새 이미지(SOCI Index Manifest v2)로 변환하고 레지스트리에 푸시합니다. SOCI snapshotter v0.10.0부터 `soci create` + `soci push`로 만드는 Index Manifest v1은 기본으로 사용되지 않습니다.
 
 ```bash
-# 1. 로컬 containerd에 있는 이미지로부터 SOCI 인덱스 생성
-soci create --min-layer-size 10485760 my-registry/llm-serving-dlc:v1
+# 1. 로컬 containerd로 이미지를 받은 뒤 SOCI 인덱스를 포함한 새 이미지로 변환 (태그가 새로 생김)
+sudo nerdctl pull my-registry/llm-serving-dlc:v1
+sudo soci convert --min-layer-size 10485760 my-registry/llm-serving-dlc:v1 my-registry/llm-serving-dlc:v1-soci
 
-# 2. 생성된 인덱스를 레지스트리에 푸시 (OCI Referrers API 활용)
-soci push my-registry/llm-serving-dlc:v1
+# 2. 변환된 이미지를 일반 이미지처럼 레지스트리에 푸시
+sudo nerdctl push my-registry/llm-serving-dlc:v1-soci
 ```
 
 > **💡 성능 튜닝 팁:** DLC처럼 파일 수가 많고 레이어가 큰 경우 `--min-layer-size`(인덱싱할 최소 레이어 크기)나 `--span-size`(파일 분할 단위, 기본 4MB) 옵션을 워크로드의 I/O 패턴에 맞게 조정하면 부팅 속도를 더욱 최적화할 수 있습니다.
@@ -65,13 +66,16 @@ soci push my-registry/llm-serving-dlc:v1
 워커 노드에서 `containerd`가 기본 `overlayfs` 대신 `soci` 스냅샷터를 사용하도록 설정합니다. (AWS Fargate/Lambda 환경에서는 별도 노드 설정 없이 인덱스만 ECR에 있으면 자동 적용되며, EKS나 일반 K8s에서는 노드 설정이 필요합니다.)
 
 ```toml
-# /etc/containerd/config.toml 예시
-[proxy_plugins]
-  [proxy_plugins.soci]
-    type = "snapshot"
-    address = "/run/soci-snapshotter-grpc/soci-snapshotter-grpc.sock"
+# /etc/containerd/config.toml 예시 (containerd 2.x, SOCI 공식 문서 기준)
+version = 2
 
-[plugins."io.containerd.grpc.v1.cri".containerd]
+[proxy_plugins.soci]
+type = "snapshot"
+address = "/run/soci-snapshotter-grpc/soci-snapshotter-grpc.sock"
+[proxy_plugins.soci.exports]
+  root = "/var/lib/soci-snapshotter-grpc"
+
+[plugins."io.containerd.cri.v1.images"]
   snapshotter = "soci"
   disable_snapshot_annotations = false
 ```
@@ -80,7 +84,7 @@ soci push my-registry/llm-serving-dlc:v1
 
 ## 5. 벤치마크 결과 (Before vs After)
 
-*(실제 테스트 환경의 수치를 아래 표에 기입하여 비교해 보세요)*
+*(아래 표의 수치는 예시 값이며 실측이 아닙니다. 실제 테스트 환경의 수치를 기입하여 비교해 보세요)*
 
 | 측정 항목 | 기존 OCI 방식 | SOCI 적용 후 | 개선율 |
 | :--- | :--- | :--- | :--- |
@@ -97,4 +101,4 @@ soci push my-registry/llm-serving-dlc:v1
 2. **노드 CPU 및 네트워크 대역폭:**
    `soci-snapshotter`가 유저 스페이스 파일시스템(FUSE) 기반으로 동작하므로, 초기 로딩 시 네트워크 대역폭과 CPU 자원을 일부 사용합니다. GPU 인스턴스처럼 스펙이 높은 노드에서는 영향이 미미하지만 사전 부하 테스트를 권장합니다.
 3. **이미지 무결성 및 보안 정책 유지:**
-   원본 컨테이너 이미지의 내용이나 SHA256 다이제스트를 전혀 변경하지 않고 별도의 인덱스 아티팩트만 연결하므로, 기존의 취약점 스캐닝이나 이미지 서명(Cosign 등) 파이프라인을 그대로 유지할 수 있습니다.
+   레이어 내용은 원본과 공유되지만, `soci convert`는 SOCI 인덱스를 포함한 **새 이미지(새 다이제스트)**를 만듭니다. 따라서 취약점 스캐닝이나 이미지 서명(Cosign 등)은 변환된 이미지 기준으로 다시 수행해야 합니다.

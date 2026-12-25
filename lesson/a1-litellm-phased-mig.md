@@ -33,7 +33,7 @@
 
 ### 3.1 버전
 
-LiteLLM v1.109.0 이상을 권장합니다. 스트리밍 요청 미러링은 v1.103.0부터 지원되고, 미러링 호출을 로그에서 구분하는 표시(`is_silent_experiment`)는 v1.109.0부터 지원됩니다.
+LiteLLM v1.112.9 이상을 권장합니다. 스트리밍 요청 미러링은 v1.103.0부터 지원되고, 미러링 호출을 로그에서 구분하는 표시(`is_silent_experiment`)는 v1.109.0부터 지원됩니다. 다만 v1.109.0 ~ v1.112.8에는 Critical 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv)가 있으므로 v1.112.9 이상을 씁니다.
 
 ### 3.2 환경 변수
 
@@ -246,7 +246,7 @@ WHERE NOT metadata ? 'is_silent_experiment';
 > **주의**
 > - 기존 배포로 가는 요청이 모두 복제됩니다. 그래서 후보 모델의 vLLM 풀도 운영 트래픽 전체를 처리할 GPU가 필요합니다.
 > - 섀도 호출이 실패해도 사용자 응답에는 영향이 없고, 프록시 로그에 `Silent experiment failed` 메시지가 남습니다. 섀도 데이터가 쌓이지 않으면 이 메시지부터 확인하세요.
-> - 섀도 테스트를 끝낼 때는 기존 배포에서 `silent_model`을 지웁니다(`{"litellm_params": {"silent_model": null}}`). 그다음 `GET /model/info`로 실제로 지워졌는지 확인하세요. null 처리 방식은 버전마다 다를 수 있습니다.
+> - 섀도 테스트를 끝낼 때는 PATCH 요청의 `litellm_params_to_remove`로 기존 배포에서 `silent_model`을 지웁니다(`{"litellm_params_to_remove": ["silent_model"]}`). 그다음 `GET /model/info`로 실제로 지워졌는지 확인하세요.
 
 ## 9. 재시작 없이 가중치 바꾸기
 

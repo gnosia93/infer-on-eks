@@ -69,6 +69,10 @@ spec:
     spec:
       priorityClassName: low-priority-placeholder
       terminationGracePeriodSeconds: 0 # 선점 시 0초 만에 즉시 종료 (매우 중요)
+      tolerations:                     # GPU NodePool의 nvidia.com/gpu 테인트 허용 (없으면 Pending)
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
       containers:
         - name: pause
           image: registry.k8s.io/pause:3.9 # 초경량 이미지 사용
@@ -97,28 +101,32 @@ spec:
 ### 실전 적용 가이드
 
 #### Step 1: SOCI 인덱스 생성 및 레지스트리 푸시
-CI/CD 파이프라인에서 DLC 이미지 빌드 후 `soci` CLI를 이용해 인덱스를 생성합니다.
+CI/CD 파이프라인에서 DLC 이미지 빌드 후 `soci convert`로 SOCI 인덱스가 포함된 새 이미지(SOCI Index Manifest v2)를 만듭니다. SOCI snapshotter v0.10.0부터 `soci create` + `soci push`로 만드는 Index Manifest v1은 기본으로 사용되지 않습니다.
 
 ```bash
-# 1. 로컬 containerd에 이미지 로드 후 SOCI 인덱스 생성
+# 1. 로컬 containerd에 이미지를 받은 뒤 SOCI-enabled 이미지로 변환
 # DLC처럼 파일이 많고 큰 경우 min-layer-size 등을 튜닝하여 인덱스 크기 최적화
-soci create --min-layer-size 10485760 <REGISTRY_URL>/llm-serving:v1
+sudo nerdctl pull <REGISTRY_URL>/llm-serving:v1
+sudo soci convert --min-layer-size 10485760 <REGISTRY_URL>/llm-serving:v1 <REGISTRY_URL>/llm-serving:v1-soci
 
-# 2. 생성된 SOCI 인덱스를 레지스트리에 푸시 (OCI Referrers API 활용)
-soci push <REGISTRY_URL>/llm-serving:v1
+# 2. 변환된 이미지를 일반 이미지처럼 레지스트리에 푸시 (파드는 v1-soci 태그를 사용)
+sudo nerdctl push <REGISTRY_URL>/llm-serving:v1-soci
 ```
 
 #### Step 2: 워커 노드(AMI) 런타임 구성
 Karpenter가 프로비저닝하는 GPU 노드의 커스텀 AMI(또는 UserData)에 `soci-snapshotter`가 설치되고 `containerd`와 연동되어 있어야 합니다.
 
 ```toml
-# /etc/containerd/config.toml 핵심 설정 예시
-[proxy_plugins]
-  [proxy_plugins.soci]
-    type = "snapshot"
-    address = "/run/soci-snapshotter-grpc/soci-snapshotter-grpc.sock"
+# /etc/containerd/config.toml 핵심 설정 예시 (containerd 2.x, SOCI 공식 문서 기준)
+version = 2
 
-[plugins."io.containerd.grpc.v1.cri".containerd]
+[proxy_plugins.soci]
+type = "snapshot"
+address = "/run/soci-snapshotter-grpc/soci-snapshotter-grpc.sock"
+[proxy_plugins.soci.exports]
+  root = "/var/lib/soci-snapshotter-grpc"
+
+[plugins."io.containerd.cri.v1.images"]
   snapshotter = "soci"
   disable_snapshot_annotations = false
 ```
@@ -127,19 +135,22 @@ Karpenter가 프로비저닝하는 GPU 노드의 커스텀 AMI(또는 UserData)�
 
 ## 4. 전체 파이프라인 변화 및 벤치마크 결과
 
-Karpenter Balloon Pod와 SOCI를 결합하면 전체 Cold Start 타임라인이 다음과 같이 압축됩니다.
+Karpenter Balloon Pod와 SOCI를 결합하면 전체 Cold Start 타임라인이 다음과 같이 압축됩니다. (아래 시간과 표의 수치는 모두 **예시 값이며 실측이 아닙니다**.)
 
 * **기존 파이프라인 (총 6~8분 소요):**
   `[GPU 노드 생성: 2~3분]` ➔ `[DLC 이미지 Pull & 압축해제: 3~4분]` ➔ `[모델 가중치 로드: 1분]`
 * **최적화 후 (총 1분 20초 내외):**
   `[사전 확보된 노드 즉시 할당: 0초]` ➔ `[SOCI 지연 로딩: 20초]` ➔ `[모델 가중치 로드: 1분]`
 
-| 측정 단계 / 항목 | 기존 방식 (OCI + On-demand) | 개선 방식 (SOCI + Balloon Pod) | 개선 효과 |
+| 측정 단계 / 항목 (예시 값, 실측 아님) | 기존 방식 (OCI + On-demand) | 개선 방식 (SOCI + Balloon Pod) | 개선 효과 |
 | :--- | :--- | :--- | :--- |
-| **컨테이너 이미지 크기** | 18.5 GB | 18.5 GB (SOCI Index: 12 MB) | 원본 무결성 유지 |
+| **컨테이너 이미지 크기** | 18.5 GB | 18.5 GB (SOCI Index: 12 MB) | 레이어는 공유, 이미지 태그·다이제스트는 새로 생김 |
 | **GPU 노드 확보 대기 시간** | 2분 30초 | **0초** (사전 확보 노드 선점) | **100% 제거** |
 | **이미지 Pull ~ Container Running** | 3분 40초 | **22초** | **약 90% 단축** |
 | **첫 추론 응답(TTFT 포함)까지 총 시간** | **7분 10초** | **1분 25초** | **약 80% 단축** |
+
+> [!NOTE]
+> 이 레포에서 실제로 측정한 기존 방식(AL2023 + containerd 기본 pull, g6e.4xlarge, `vllm/vllm-openai:v0.33.0`) 값은 [4-vllm.md](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/4-vllm.md)의 스케줄링 시간 측정 결과입니다: 노드 준비 65초, 이미지 받기 176초(이미지 크기 약 9.7GB), vLLM 기동 193초, 전체 436초. SOCI + Balloon Pod 적용 후 값은 아직 측정하지 않았습니다.
 
 ---
 

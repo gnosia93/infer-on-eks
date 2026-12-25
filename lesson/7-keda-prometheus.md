@@ -15,7 +15,7 @@ helm repo update
 
 kubectl create namespace monitoring
 
-# Grafana 관리자 비밀번호를 무작위로 만들어 시크릿에 넣는다 (차트 기본 비밀번호 prom-operator를 쓰지 않음)
+# Grafana 관리자 비밀번호를 무작위로 만들어 시크릿에 넣는다 (차트에 비밀번호를 지정하지 않으면 Grafana 차트가 무작위 값을 만든다. 이 값을 직접 관리하려고 시크릿을 쓴다)
 kubectl create secret generic grafana-admin -n monitoring \
   --from-literal=admin-user=admin \
   --from-literal=admin-password="$(openssl rand -base64 18)"

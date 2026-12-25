@@ -37,10 +37,11 @@ spec:
       containers:
       - name: efa-exporter
         image: public.ecr.aws/hpc-cloud/efa-node-exporter:latest # AWS 공개 이미지
+        args: ["--web.listen-address=:8100"]
         securityContext:
           privileged: true
         ports:
-        - containerPort: 9100 # 메트릭 노출 포트
+        - containerPort: 8100 # 메트릭 노출 포트. hostNetwork라 kube-prometheus-stack node-exporter(9100)와 겹치지 않게 업스트림 차트처럼 8100을 쓴다
           name: metrics
         volumeMounts:
         - name: sys
@@ -54,7 +55,7 @@ spec:
 
 #### 2. Prometheus 수집 설정 (Scrape Config) ####
 배포된 efa-node-exporter가 뱉어내는 메트릭을 Prometheus가 긁어갈 수 있도록 PodMonitor 또는 Prometheus 설정을 추가합니다.
-*	기본적으로 node-exporter와 유사한 방식으로 9100번 포트(또는 지정 포트)의 /metrics 엔드포인트를 타겟으로 잡습니다.
+*	기본적으로 node-exporter와 유사한 방식으로 8100번 포트(위 DaemonSet에서 지정한 포트)의 /metrics 엔드포인트를 타겟으로 잡습니다. 메트릭 이름은 `node_amazonefa_` 접두사를 가집니다.
 
 #### 3. Grafana 대시보드 연동 ####
 그라파나 랩(Grafana Labs) 공식 홈페이지에 공식 또는 AWS 오피셜 샘플 대시보드가 등록되어 있습니다.
@@ -69,31 +70,32 @@ spec:
 그라파나 보드를 구성할 때, 단순히 트래픽 총량 외에 AWS가 최근 추가한 고도화된 EFA 손실 지표들을 꼭 모니터링해야 분산 추론 시 병목을 잡을 수 있습니다.
 *	rdma_read_bytes / rdma_write_bytes: EFA를 통해 나아가고 들어온 실제 RDMA 데이터 처리량(Throughput).
 *	tx_bytes / rx_bytes: 전체 전송/수신 바이트.
-* retransmit_bytes / retransmit_pkts: 재전송된 패킷/바이트. 이 수치가 튀면 네트워크에 정체(Congestion)가 발생했거나 패킷 드랍이 일어나고 있다는 뜻입니다.
-*	rx_dropped: 수신 버퍼 부족 등으로 드랍된 패킷 수.
+* retrans_bytes / retrans_pkts: 재전송된 패킷/바이트. 이 수치가 튀면 네트워크에 정체(Congestion)가 발생했거나 패킷 드랍이 일어나고 있다는 뜻입니다.
+*	rx_drops: 수신 버퍼 부족 등으로 드랍된 패킷 수.
+*	rdma_read_wr_err / rdma_write_wr_err: RDMA 읽기/쓰기 작업 에러 수.
 
 ### 👈 알림(Alert) 설정 ###
 
 #### 1. PromQL ####
-EFA의 대표적인 가속 메트릭 카운터인 node_net_efa_tx_bytes, node_net_efa_rx_bytes, 그리고 드롭/에러 카운터를 활용합니다.📈 대역폭 (Bandwidth) 추이 쿼리각 노드의 EFA 인터페이스별 초당 송수신 처리량을 Gbps 단위로 변환하는 쿼리입니다.
+EFA의 대표적인 가속 메트릭 카운터인 node_amazonefa_tx_bytes, node_amazonefa_rx_bytes, 그리고 드롭/에러 카운터(node_amazonefa_rx_drops, node_amazonefa_rdma_*_wr_err)를 활용합니다.📈 대역폭 (Bandwidth) 추이 쿼리각 노드의 EFA 인터페이스별 초당 송수신 처리량을 Gbps 단위로 변환하는 쿼리입니다.
 
 * EFA 초당 송신(TX) 대역폭 (Gbps 단위):
 ```
-sum(rate(node_net_efa_tx_bytes[1m])) by (instance, device) * 8 / 1024 / 1024 / 1024
+sum(rate(node_amazonefa_tx_bytes[1m])) by (instance, device) * 8 / 1e9
 ```
 
 * EFA 초당 수신(RX) 대역폭 (Gbps 단위):
 ```
-sum(rate(node_net_efa_rx_bytes[1m])) by (instance, device) * 8 / 1024 / 1024 / 1024
+sum(rate(node_amazonefa_rx_bytes[1m])) by (instance, device) * 8 / 1e9
 ```
 * 🚨 패킷 드롭 및 에러 (Packet Drops & Errors) 쿼리
 ```
-sum(rate(node_net_efa_tx_dropped[1m])) by (instance, device)
+sum(rate(node_amazonefa_rx_drops[1m])) by (instance, device)
 ```
 
-* 인터페이스별 초당 수신 패킷 에러 수:
+* 인터페이스별 초당 RDMA 작업 에러 수:
 ```
-sum(rate(node_net_efa_rx_errors[1m])) by (instance, device)
+sum(rate(node_amazonefa_rdma_read_wr_err[1m]) + rate(node_amazonefa_rdma_write_wr_err[1m])) by (instance, device)
 ```
 
 #### Grafana 대시보드 템플릿 코드 (JSON) ####
@@ -118,12 +120,12 @@ sum(rate(node_net_efa_rx_errors[1m])) by (instance, device)
       "datasource": { "type": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(node_net_efa_tx_bytes[1m])) by (instance, device) * 8 / 1024 / 1024 / 1024",
+          "expr": "sum(rate(node_amazonefa_tx_bytes[1m])) by (instance, device) * 8",
           "legendFormat": "{{instance}} - {{device}} (TX)",
           "refId": "A"
         },
         {
-          "expr": "sum(rate(node_net_efa_rx_bytes[1m])) by (instance, device) * 8 / 1024 / 1024 / 1024",
+          "expr": "sum(rate(node_amazonefa_rx_bytes[1m])) by (instance, device) * 8",
           "legendFormat": "{{instance}} - {{device}} (RX)",
           "refId": "B"
         }
@@ -142,13 +144,13 @@ sum(rate(node_net_efa_rx_errors[1m])) by (instance, device)
       "datasource": { "type": "prometheus" },
       "targets": [
         {
-          "expr": "sum(rate(node_net_efa_tx_dropped[1m])) by (instance, device)",
-          "legendFormat": "{{instance}} - {{device}} (TX Dropped)",
+          "expr": "sum(rate(node_amazonefa_rx_drops[1m])) by (instance, device)",
+          "legendFormat": "{{instance}} - {{device}} (RX Drops)",
           "refId": "A"
         },
         {
-          "expr": "sum(rate(node_net_efa_rx_errors[1m])) by (instance, device)",
-          "legendFormat": "{{instance}} - {{device}} (RX Errors)",
+          "expr": "sum(rate(node_amazonefa_rdma_read_wr_err[1m]) + rate(node_amazonefa_rdma_write_wr_err[1m])) by (instance, device)",
+          "legendFormat": "{{instance}} - {{device}} (RDMA WR Errors)",
           "refId": "B"
         }
       ],
@@ -176,7 +178,7 @@ sum(rate(node_net_efa_rx_errors[1m])) by (instance, device)
 * 🚨 Prometheus Alerting Rule 설정 (YAML)   
 가장 중요한 알람 채널인 Slack(또는 PagerDuty, Webhook 등)과 연동할 수 있는 Prometheus Alerting Rule(경고 규칙) 구성 파일(YAML)입니다.LLM 분산 학습 환경에서 EFA의 패킷 드롭이나 에러 카운트 증가 현상은 학습 속도를 수십 배 저하시키거나 중간에 중단(Hang)시키는 주범이므로, 경고 등급을 나누어 관리하는 것이 핵심입니다.
 ```
-apiVersion: ://coreos.com
+apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: efa-monitoring-alerts
@@ -190,27 +192,27 @@ spec:
     
     # 1. WARNING: EFA 패킷 드롭 발생 (네트워크 혼잡 또는 일시적 병목 감지)
     - alert: EFAPacketDropWarning
-      expr: sum(rate(node_net_efa_tx_dropped[1m])) by (instance, device) > 0.1
+      expr: sum(rate(node_amazonefa_rx_drops[1m])) by (instance, device) > 0.1
       for: 2m
       labels:
         severity: warning
       annotations:
         summary: "EFA 인터페이스에서 패킷 드롭이 감지되었습니다."
-        description: "인스턴스 {{ $labels.instance }}의 EFA 장치 {{ $labels.device }}에서 최근 2분 동안 초당 {{ $value | printf \"%.2f\" }}개의 송신 패킷 드롭이 발생했습니다. 네트워크 충돌이나 대역폭 포화 상태를 확인하세요."
+        description: "인스턴스 {{ $labels.instance }}의 EFA 장치 {{ $labels.device }}에서 최근 2분 동안 초당 {{ $value | printf \"%.2f\" }}개의 수신 패킷 드롭이 발생했습니다. 네트워크 충돌이나 대역폭 포화 상태를 확인하세요."
 
-    # 2. CRITICAL: EFA 수신 에러 지속 (물리 인터페이스 불량 또는 심각한 패킷 유실)
+    # 2. CRITICAL: EFA RDMA 작업 에러 지속 (인터페이스 불량 또는 심각한 통신 오류)
     - alert: EFAReceiveErrorCritical
-      expr: sum(rate(node_net_efa_rx_errors[1m])) by (instance, device) > 0
+      expr: sum(rate(node_amazonefa_rdma_read_wr_err[1m]) + rate(node_amazonefa_rdma_write_wr_err[1m])) by (instance, device) > 0
       for: 1m
       labels:
         severity: critical
       annotations:
-        summary: "CRITICAL: EFA 수신 에러가 지속적으로 발생하고 있습니다!"
-        description: "인스턴스 {{ $labels.instance }}의 EFA 장치 {{ $labels.device }}에서 하드웨어 수신 에러(초당 {{ $value }}건)가 감지되었습니다. 분산 학습 통신 오류 및 성능 저하가 발생 중일 수 있으니 즉시 인프라를 점검하십시오."
+        summary: "CRITICAL: EFA RDMA 작업 에러가 지속적으로 발생하고 있습니다!"
+        description: "인스턴스 {{ $labels.instance }}의 EFA 장치 {{ $labels.device }}에서 RDMA 읽기/쓰기 작업 에러(초당 {{ $value }}건)가 감지되었습니다. 분산 학습 통신 오류 및 성능 저하가 발생 중일 수 있으니 즉시 인프라를 점검하십시오."
 
     # 3. CRITICAL: EFA 처리량 비정상 급감 (학습 프로세스 Hang 또는 통신 단절 의심)
     - alert: EFABandwidthDropDuringTraining
-      expr: sum(rate(node_net_efa_tx_bytes[5m])) by (instance) == 0
+      expr: sum(rate(node_amazonefa_tx_bytes[5m])) by (instance) == 0
       for: 5m
       labels:
         severity: critical
@@ -225,7 +227,7 @@ receivers:
 - name: 'slack-notifications'
   slack_configs:
   - channel: '#infra-alerts-efa'
-    api_url: 'https://slack.com' # 본인의 Webhook URL로 대체
+    api_url: 'https://hooks.slack.com/services/XXX' # 본인의 Webhook URL로 대체
     send_resolved: true
     title: '[{{ .Status | toUpper }}] EFA 모니터링 알림 ({{ .CommonLabels.severity | toUpper }})'
     text: >-

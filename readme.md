@@ -10,7 +10,7 @@ This practical engineering guide demonstrates how organizations can transition f
 쿠버네티스 기반 LLM 추론은 vLLM 같은 고성능 엔진, 모델 크기에 맞춘 GPU 분할·병렬화, 도커 이미지와 분리한 가중치 로딩, 대기 요청·KV 캐시 기반 오토스케일링, 스트리밍과 프리픽스 인지 라우팅, LLM 전용 관측과 Multi-LoRA 서빙을 조합이다. 이를 통해 GPU 비용을 줄이면서 빠른 첫 토큰 응답(TTFT)을 확보하는 것이 핵심이다.
 
 * 추론 엔진: transformers 기본 generate() 대신 Continuous Batching을 지원하는 vLLM을 기본으로 사용하고, 최대 성능이 필요하면 TensorRT-LLM을, 구조화 출력과 프롬프트 캐싱이 많은 RAG에는 SGLang을 검토한다.
-* GPU 할당: GPU 1장에 들어가지 않는 모델은 TP로 여러 GPU를 묶고, 경량·임베딩·리랭커 모델은 MIG나 Time-Slicing으로 GPU를 나눠 쓴다. 노드 하나를 넘는 초대형 모델은 노드 안에서는 TP, 노드 사이에서는 PP를 적용합니다. 여기에 InfiniBand/RoCE 네트워크와 LWS·KubeRay 같은 분산 오퍼레이터가 필요하다.
+* GPU 할당: GPU 1장에 들어가지 않는 모델은 TP로 여러 GPU를 묶고, 경량·임베딩·리랭커 모델은 MIG나 Time-Slicing으로 GPU를 나눠 쓴다. 노드 하나를 넘는 초대형 모델은 노드 안에서는 TP, 노드 사이에서는 PP를 적용합니다. 여기에 노드 간 고속 네트워크(AWS에서는 EFA, 온프레미스에서는 InfiniBand/RoCE)와 LWS·KubeRay 같은 분산 오퍼레이터가 필요하다.
 * 가중치 로딩: 도커 이미지에는 추론 엔진만 넣고, 모델은 공유 스토리지에서 마운트한다. Run:ai Model Streamer나 노드 로컬 캐시로 콜드 스타트를 줄인다.
 * 오토스케일링: CPU/메모리 기반 HPA 대신 KEDA와 Prometheus로 대기 요청 수와 KV 캐시 사용률을 기준 삼아 파드를 늘린다. (GPU 노드는 Karpenter 로 확장)
 * 게이트웨이·라우팅: SSE 스트리밍을 위해 인그레스 타임아웃을 늘리고 버퍼링을 끈다. 해당 프롬프트의 KV 캐시를 이미 가진 파드로 요청을 보내는 프리픽스 인지 라우팅으로 TTFT를 줄인다.
@@ -71,7 +71,7 @@ Prefill(입력 처리)은 GPU 연산력을, Decode(토큰 생성)는 메모리 �
       
 * [C13. GPU 모니터링](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/11.gpu-monitoring.md)
 
-* [C14. TensorRT-LLM](https://github.com/gnosia93/lgraph-agentic-ai/blob/main/lesson/10-tensorrt-inference.md)
+* [C14. TensorRT-LLM](https://github.com/gnosia93/eks-agentic-ai/blob/main/lesson/10-tensorrt-inference.md)
 
 * [C15. LeaderWorkerSet (LWS) & Ray 인프라](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/10-lws.md)
    * [ray 인프라](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/10-ray.md)
@@ -91,6 +91,7 @@ Prefill(입력 처리)은 GPU 연산력을, Decode(토큰 생성)는 메모리 �
 * [A3. GPU 장애 가이드](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a3-gpu-trouble.md)
 * [A4. MIG & DRA](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a4-dra.md)
 * [A5. 디퓨전 서비스 아키텍처](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a5-difussion-async.md)
+* [A6. 디퓨전 모델 평가와 선정](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a6.diffusion-model-selection.md)
 * [A7. RAG](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a7.rag-pipeline.md)
 * [A8. LiteLLM & Bedrock](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/a8-litellm-proxy.md)
 

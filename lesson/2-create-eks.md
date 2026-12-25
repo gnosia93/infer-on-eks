@@ -1,7 +1,7 @@
 ## 사전 준비 ##
 
-X86VsCode 서버에 웹으로 접속한 후, 터미널을 열어 kubectl, eksctl, helm 을 설치한다. (VS Code 패스워드는 code!@#c 이다)
-별다른 코멘트가 없다면 모든 작업은 com_x86_vscode 웹환경의 터미널에서 수행한다. 
+X86VsCode 서버에 웹으로 접속한 후, 터미널을 열어 kubectl, eksctl, helm 을 설치한다. (VS Code 패스워드는 inf!@#c 이다)
+별다른 코멘트가 없다면 모든 작업은 ioe-x86-code 웹환경의 터미널에서 수행한다. 
 ![](https://github.com/gnosia93/training-on-eks/blob/main/chapter/images/code-server.png)
  
 #### 1. 툴 설치 #### 
@@ -205,7 +205,7 @@ aws ec2 describe-security-groups \
 ```
 
 ### 추가 정책 설정 ###
-클러스터 생성이 완료되면 추가 설정이 필요하다. 카펜터 버전 1.8.1(EKS 1.3.4) 에는 아래와 같은 정책 설정이 누락되어 있어 패치가 필요하다. 
+클러스터 생성이 완료되면 추가 설정이 필요하다. 카펜터 버전 1.8.1(EKS 1.34) 에는 아래와 같은 정책 설정이 누락되어 있어 패치가 필요하다. 
 패치를 하지 않는 경우 카펜터가 프러비저닝한 노드가 클러스터에 조인되지 않는다. (노드 describe 시 Not Ready 상태)  
 
 * eksctl-infer-on-eks-iamservice-role 에 정책 추가(OIDC 정책 누락)
@@ -246,6 +246,13 @@ aws iam put-role-policy \
 
 
 ## 클러스터 삭제 ##
+#### 0. 카펜터 노드 정리 ####
+카펜터가 만든 EC2 인스턴스가 남아 있으면 서브넷/VPC 삭제가 실패하므로, 노드 역할을 지우기 전에 노드풀을 먼저 삭제해 노드를 반납한다.
+```
+kubectl delete nodepool --all
+kubectl get nodeclaims          # 모두 사라질 때까지 대기
+kubectl delete ec2nodeclass --all
+```
 #### 1. 카펜터 인스턴스 프로파일 삭제 #### 
 ```
 ROLE_NAME="eksctl-KarpenterNodeRole-${CLUSTER_NAME}"

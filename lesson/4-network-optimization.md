@@ -10,8 +10,8 @@ EKS에서 GPU, CPU, 혹은 AWS Neuron(Inferentia)을 활용해 **분산 인퍼�
 ### 2. Kube-Proxy 최적화가 필요한 이유 (네트워크 포워딩 효율화) ###
 Kube-Proxy는 쿠버네티스 서비스(Service)의 가상 IP로 들어오는 트래픽을 실제 인퍼런스 Pod로 라우팅해주는 역할을 합니다. 기본 설정인 iptables 모드는 분산 인퍼런스 환경에서 치명적인 한계가 있습니다.
 *	iptables의 O(N) 탐색 한계: iptables 모드는 서비스와 Pod가 늘어날 때마다 규칙(Rule)을 순차적으로(Linear) 탐색합니다. 분산 인퍼런스로 인해 Pod 개수가 수백, 수천 개로 스케일아웃되면 네트워크 패킷 하나를 보낼 때마다 이 수많은 규칙을 처음부터 끝까지 훑어야 하므로 CPU 오버헤드가 커지고 패킷 전송이 느려집니다.
-*	IPVS 모드의 O(1) 성능: Kube-Proxy를 IPVS(IP Virtual Server) 모드로 변경하면 해시 테이블을 사용하기 때문에 서비스/Pod 개수와 상관없이 항상 일정하고 극단적으로 빠른 훠워딩 성능을 보장합니다.
-* 💡 최적화 방법: EKS 클러스터 생성 후 Kube-Proxy 설정을 mode: ipvs로 변경하고 필요한 커널 모듈(ip_vs, ip_vs_rr 등)을 로드하도록 세팅합니다. (최신 아키텍처에서는 Cilium 같은 eBPF 기반 CNI를 사용해 Kube-Proxy를 아예 대체하기도 합니다.)
+*	nftables 모드의 O(1)에 가까운 성능: Kube-Proxy를 nftables 모드로 변경하면 verdict map을 사용하기 때문에 서비스 개수와 상관없이 거의 일정한 시간에 패킷을 처리합니다. nftables 백엔드는 Kubernetes 1.33부터 GA이며, IPVS 모드는 Kubernetes 1.35에서 deprecated 되어 AWS도 nftables로의 전환을 권장합니다.
+* 💡 최적화 방법: EKS 1.33 이상에서 kube-proxy 애드온을 `aws eks update-addon --cluster-name $CLUSTER_NAME --addon-name kube-proxy --configuration-values '{"mode": "nftables"}' --resolve-conflicts OVERWRITE`로 변경합니다. 노드 커널 5.13 이상(AL2023 충족)과 VPC CNI v1.23.0 이상이 필요하며, 대규모 클러스터에서는 kube-proxy v1.36 이상이 권장됩니다. (최신 아키텍처에서는 Cilium 같은 eBPF 기반 CNI를 사용해 Kube-Proxy를 아예 대체하기도 합니다.)
 
 ### 🏎️ 결론: 대동맥이 막히면 심장이 뛰지 않는다 ###
 GPU/Neuron 칩이 아무리 빠른 속도로 연산(Compute)을 끝내도, 분산 인퍼런스 프레임워크 내에서 "어느 노드로 패킷을 보내야 하는지 찾고(CoreDNS)", **"그 노드로 패킷을 전달하는 과정(Kube-Proxy)"**에서 수 밀리초(ms)씩 지연이 발생하면 전체 초당 토큰 생성 수(TPS)가 급감하고 칩들이 놀게 됩니다(GPU Underutilization).

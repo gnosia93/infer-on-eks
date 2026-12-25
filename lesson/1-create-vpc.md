@@ -15,7 +15,7 @@ pwd
 MY_IP="$(curl -s https://checkip.amazonaws.com)""/32"
 echo ${MY_IP}
 
-sed -i "" "s|\${MY_IP}|$MY_IP|g" $(pwd)/cf/inf-vpc.yaml
+sed -i.bak "s|\${MY_IP}|$MY_IP|g" $(pwd)/cf/inf-vpc.yaml && rm -f $(pwd)/cf/inf-vpc.yaml.bak   # -i.bak 형식은 macOS(BSD)와 Linux(GNU) sed 모두에서 동작
 ```
 vpc 를 생성한다.
 ```
@@ -29,7 +29,7 @@ aws cloudformation create-stack \
 ```
 vpc 생성 진행 과정을 조회하고 완료될때 까지 대기한다. 
 ```
-aws cloudformation describe-stacks --stack-name infer-on-eks --query "Stacks[0].StackStatus"
+aws cloudformation describe-stacks --region ${AWS_REGION} --stack-name infer-on-eks --query "Stacks[0].StackStatus"
 ```
 
 생성 결과를 출력한다. 
@@ -39,7 +39,7 @@ OUTPUT=$(aws cloudformation describe-stacks --region ${AWS_REGION} \
   --query "Stacks[0].Outputs[?OutputKey=='X86VsCode'].\
   {Name: OutputKey, Value: OutputValue}" \
   --output table)
-echo ${OUTPUT}
+echo "${OUTPUT}"
 ```
 [결과]
 ```
@@ -54,5 +54,5 @@ echo ${OUTPUT}
 
 ## vpc 삭제하기 ##
 ```
-aws cloudformation delete-stack --stack-name infer-on-eks
+aws cloudformation delete-stack --region ${AWS_REGION} --stack-name infer-on-eks
 ```

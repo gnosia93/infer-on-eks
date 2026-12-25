@@ -328,7 +328,7 @@ Resources:
         - IpProtocol: tcp # SSH
           FromPort: 22
           ToPort: 22
-          CidrIp: 0.0.0.0/0
+          CidrIp: ${MY_IP}
         - IpProtocol: tcp # VS Code Server (9090)
           FromPort: 9090
           ToPort: 9090
@@ -360,7 +360,7 @@ Resources:
       SubnetId: !Ref PublicSubnet1
       SecurityGroupIds:
         - !Ref InstanceSecurityGroup
-      IamInstanceProfile: GetStartedEKS_Profile
+      IamInstanceProfile: !Ref EKSCreatorProfile   # !Ref 로 참조해야 프로파일 생성 후 인스턴스가 만들어진다
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
           Ebs:

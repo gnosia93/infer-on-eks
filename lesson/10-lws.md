@@ -2,8 +2,8 @@
 
 ### LWS 설치 ###
 ```
-# 최신 릴리스 버전 확인 후 사용 (예: v0.7.0)
-VERSION=v0.7.0
+# 최신 릴리스 버전 확인 후 사용 (예: v1.1.0, 2026-12 기준 최신)
+VERSION=v1.1.0
 kubectl apply --server-side -f \
   https://github.com/kubernetes-sigs/lws/releases/download/${VERSION}/manifests.yaml
 
@@ -62,7 +62,6 @@ spec:
                 # 3) vLLM 서빙 (CPU, 2파드에 파이프라인 분할)
                 vllm serve "${MODEL_ID}" \
                   --host 0.0.0.0 --port 8080 \
-                  --device cpu \
                   --dtype bfloat16 \
                   --pipeline-parallel-size 2 \
                   --tensor-parallel-size 1 \
@@ -129,7 +128,7 @@ LWS_LEADER_ADDRESS, LWS_GROUP_SIZE는 LWS 컨트롤러가 파드에 자동 주�
 
 
 ### 3. vLLM CPU(arm64) 이미지 ###
-vLLM은 CPU 휠을 PyPI에 안 올려서, ARM64는 직접 빌드가 가장 확실해요.
+Arm용 CPU 휠(v0.11.2부터 GitHub 릴리스에 배포)과 공식 이미지 `vllm/vllm-openai-cpu:latest-arm64`(Docker Hub)가 있으므로 그대로 써도 됩니다. 직접 빌드하려면 아래처럼 합니다.
 ```
 git clone https://github.com/vllm-project/vllm.git && cd vllm
 docker buildx build --platform linux/arm64 \
@@ -167,7 +166,7 @@ resources:
   limits:
     nvidia.com/gpu: "8"               # 파드(노드)당 GPU 수
 
-# 4) vLLM serve 인자 (--device cpu 제거)
+# 4) vLLM serve 인자 (디바이스는 플랫폼에 맞춰 자동 선택됨)
 #    총 GPU = tensor_parallel_size × pipeline_parallel_size
 #    예) 100B를 2노드×8GPU로:
 --tensor-parallel-size 8              # 노드 내 GPU

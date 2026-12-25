@@ -213,12 +213,12 @@ docker run --rm \
   -e OPENAI_API_KEY -e ANTHROPIC_API_KEY -e LITELLM_MASTER_KEY \
   -e AZURE_API_KEY -e AZURE_API_BASE -e AZURE_API_VERSION \
   -p 127.0.0.1:4000:4000 \
-  ghcr.io/berriai/litellm:v1.108.15 \
+  ghcr.io/berriai/litellm:v1.108.35 \
   --config /app/config.yaml
 ```
 
 - `-e`로는 config.yaml이 `os.environ/`로 참조하는 환경변수를 모두 넘깁니다.
-- `v1.108.15`는 예시 태그입니다. 검증한 버전 태그나 digest로 고정하고, `latest`나 `main-stable`처럼 가리키는 대상이 바뀌는 태그는 운영에 쓰지 않습니다. 10월 사고 때는 이런 태그도 악성 이미지를 가리켰습니다.
+- `v1.108.35`는 예시 태그입니다(1.108.x LTS 패치. 그 이전 버전에는 Critical 보안 권고 GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv가 있습니다). 검증한 버전 태그나 digest로 고정하고, `latest`나 `main-stable`처럼 가리키는 대상이 바뀌는 태그는 운영에 쓰지 않습니다. 10월 사고 때는 이런 태그도 악성 이미지를 가리켰습니다.
 - `-p 127.0.0.1:4000:4000`은 호스트 자신에게만 포트를 엽니다. 다른 서버에서 접근해야 하면 7장의 네트워크 항목을 먼저 확인합니다.
 - Postgres까지 포함한 구성은 공식 [Docker Quick Start](https://docs.litellm.ai/docs/proxy/docker_quick_start)의 compose 파일을 참고합니다. 쓰기 전에 `ports:` 항목이 `127.0.0.1:`로 시작하는지, Postgres 포트가 밖으로 열려 있지 않은지 확인합니다.
 - Kubernetes에는 공식 Helm 차트가 있습니다.

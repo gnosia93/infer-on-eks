@@ -7,8 +7,8 @@
 ### 가드레일 전용 경량 모델 서빙 (vLLM 활용) ###
 
 메인 모델 외에 보안/안전성 판별 전용 소형 모델(0.5B~8B)을 별도의 vLLM 인스턴스(또는 동일 GPU 내 소규모 메모리 할당)로 띄워 판단.
-* Llama Guard 3 (1B / 8B): 메타의 최신 안전성 분류 모델로 한국어 지원 및 탈옥(Jailbreak), 유해 콘텐츠 탐지 성능이 뛰어남.
-* WildGuard (7B): AllenAI에서 공개한 모델로, 프롬프트 주입(Prompt Injection)과 유해 응답 탐지에 강점.
+* Llama Guard 3 (1B / 8B) / Llama Guard 4 (12B, 2025.4): 메타의 안전성 분류 모델로 탈옥(Jailbreak), 유해 콘텐츠 탐지에 쓴다. Llama Guard 3 모델 카드의 지원 언어(영어, 독일어, 프랑스어, 이탈리아어, 포르투갈어, 힌디어, 스페인어, 태국어)에 한국어는 없으므로 한국어 입력은 별도 평가가 필요하다.
+* WildGuard (7B): AllenAI에서 공개한 모델로, 프롬프트 주입(Prompt Injection)과 유해 응답 탐지에 강점. 모델 카드 기준 영어 전용.
 * Qwen3-Guard / Granite Guardian: 최근 한국어 및 다국어 안전성 평가에서 가볍고 빠르게 동작.
 
 `사용자의 입력(Input)과 메인 모델의 출력(Output)을 이 경량 모델에 먼저 보내 safe / unsafe 판정을 받은 뒤 통과`
@@ -16,7 +16,7 @@
 ### LiteLLM 내장 가드레일 기능 연동 (Pre/Post-call Hook) ###
 
 LiteLLM 프록시 설정(config.yaml)만으로도 외부/내부 가드레일 엔진을 쉽게 연결할 수 있다.
-* NeMo Guardrails (NVIDIA): 대화의 주제 이탈(Off-topic) 방지, 시나리오 기반 제어가 필요할 때 사용. LiteLLM에서 기본 통합을 지원.
+* NeMo Guardrails (NVIDIA): 대화의 주제 이탈(Off-topic) 방지, 시나리오 기반 제어가 필요할 때 사용. LiteLLM의 내장 가드레일 목록에는 없으므로 커스텀 가드레일이나 `generic_guardrail_api`로 연결한다.
 * LLM Guard (Protect AI): 로컬에서 CPU/GPU로 빠르게 돌릴 수 있는 파이썬 기반 오픈소스 라이브러리. 개인정보(PII) 마스킹, 금칙어 필터링, 프롬프트 인젝션 탐지를 지연 시간(Latency) 최소화하며 처리하기 좋다.
 * Custom Callback (자체 로직): LiteLLM의 CustomLogger 클래스를 상속받아 async_pre_call_hook(입력 검증)과 async_post_call_success_hook(출력 검증)을 직접 파이썬 코드로 작성해 위에서 띄운 Llama Guard vLLM 엔드포인트를 호출.
 
@@ -46,12 +46,14 @@ model_list:
       api_key: "EMPTY"
 
 # 가드레일 파이프라인 정의
+# LiteLLM에는 Llama Guard 전용 내장 가드레일이 없으므로 커스텀 가드레일 클래스로 연결한다.
+# llama_guard_guardrail.py 의 LlamaGuardGuardrail(CustomGuardrail)이 위 llama-guard 모델을 호출해 safe / unsafe를 판정한다.
+# 참고: https://docs.litellm.ai/docs/proxy/guardrails/custom_guardrail
 guardrails:
   - guardrail_name: "in-house-llama-guard"
     litellm_params:
-      guardrail: litellm_proxy/llama_guard  # 자체 호스팅 가드 모델 연동
-      mode: ["pre_call", "post_call"]     # 입력(pre)과 출력(post) 모두 검사
-      model_name: "llama-guard"           # 위 model_list에 등록한 가드레일 모델명
+      guardrail: llama_guard_guardrail.LlamaGuardGuardrail  # <파이썬 파일명>.<클래스명>
+      mode: ["pre_call", "post_call"]     # 입력(pre)과 출력(post) 모두 검사. 스트리밍 응답은 post_call에서 차단되지 않고 감사만 된다
       default_on: true                    # 모든 요청에 기본 적용
 
 litellm_settings:
@@ -79,6 +81,7 @@ from fastapi import HTTPException
 class NLIGuardrail(CustomLogger):
     def __init__(self):
         # NLI(자연어 추론) 특화 Cross-Encoder 모델 로드
+        # 주의: 이 모델은 영어(SNLI/MultiNLI) 학습 모델이다. 한국어 답변에는 다국어 NLI 모델을 검토한다
         self.nli_model = CrossEncoder("cross-encoder/nli-deberta-v3-small")
 
     async def async_post_call_success_hook(self, data: dict, user_api_key_dict, response):
@@ -91,7 +94,8 @@ class NLIGuardrail(CustomLogger):
 
         # 2. Cross-Encoder에 [근거 문서, 생성 답변] 쌍을 동시에 입력하여 추론
         # 출력 라벨 순서 예시: [0: Contradiction(모순), 1: Entailment(함의), 2: Neutral(중립)]
-        scores = self.nli_model.predict([(retrieved_context, generated_answer)])
+        # 레이블이 여러 개인 모델은 기본으로 logit을 반환하므로 apply_softmax=True로 확률로 바꾼다
+        scores = self.nli_model.predict([(retrieved_context, generated_answer)], apply_softmax=True)
         contradiction_score = scores[0][0]
 
         # 3. 논리적 모순(환각) 확률이 임계치(예: 0.8)를 넘으면 차단

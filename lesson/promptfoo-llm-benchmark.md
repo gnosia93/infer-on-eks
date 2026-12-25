@@ -9,11 +9,11 @@
 | 섹션 | 핵심 내용 | 목적 및 활용 방안 |
 | :--- | :--- | :--- |
 | **1. 디렉토리 구조 및 사전 준비** | `promptfooconfig.yaml`, `prompts/`, `run_benchmark.sh` 구조 및 패키지 설치 | 벤치마크 환경 초기화 및 필수 패키지 세팅 |
-| **2. 환경 변수 설정 (`.env`)** | AWS Bedrock(서울 리전), OpenAI, Google AI, 사내 EKS(vLLM) 엔드포인트 및 키 설정 | 4개 비교군 모델 API 동시 호출을 위한 인증 구성 |
+| **2. 환경 변수 설정 (`.env`)** | AWS Bedrock(미국 리전, Gemma 4는 서울 미제공), OpenAI, Google AI, 사내 EKS(vLLM) 엔드포인트 및 키 설정 | 4개 비교군 모델 API 동시 호출을 위한 인증 구성 |
 | **3. 공통 글쓰기 프롬프트** | 역할(Role), 문체, 제약조건이 정의된 시스템/유저 프롬프트 템플릿 | 모든 모델에 동일한 조건을 부여하여 공정한 품질 비교 |
 | **4. 핵심 설정 (`promptfooconfig.yaml`)** | 4개 프로바이더 연결 + 5대 실무 글쓰기 테스트 케이스 + 자동 채점(`assert`) 로직 | 비즈니스 이메일, 기술 블로그, 마케팅 카피, 보고서, 사과문 평가 |
 | **5. 자동화 실행 스크립트** | 타임스탬프 기반 결과 저장(`results.json`) 및 HTML 리포트 자동 생성 셸 스크립트 | 원클릭 벤치마크 실행 및 브라우저 기반 결과 대시보드 확인 |
-| **6. 의사결정 체크포인트** | Pass Rate(합격률), Latency(응답 속도), 월간 절감액(4,420만 원) 연계 판단 기준 | 인프라 전환(상용 API → EKS/Bedrock 오픈웨이트) 최종 승인 근거 마련 |
+| **6. 의사결정 체크포인트** | Pass Rate(합격률), Latency(응답 속도), 월간 절감액(서울 g7e.2xlarge 34대 기준 약 679만 원) 연계 판단 기준 | 인프라 전환(상용 API → EKS/Bedrock 오픈웨이트) 최종 승인 근거 마련 |
 
 ---
 
@@ -43,12 +43,12 @@ cd llm-writing-benchmark
 테스트 실행 전 아래 내용을 `.env` 파일로 저장하고 실제 키와 엔드포인트를 입력합니다.
 
 ```env
-# 1. AWS Bedrock (서울 리전 - Gemma 4 31B 등 오픈웨이트 모델용)
-AWS_REGION=ap-northeast-2
+# 1. AWS Bedrock (Gemma 4 31B 등 오픈웨이트 모델용. Gemma 4는 서울 리전에서 제공되지 않아 미국 리전을 쓴다)
+AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=your_aws_access_key
 AWS_SECRET_ACCESS_KEY=your_aws_secret_key
 
-# 2. OpenAI (GPT-4o-mini 비교군)
+# 2. OpenAI (GPT-4o-mini 비교군, OpenAI 문서상 현재 Deprecated)
 OPENAI_API_KEY=your_openai_api_key
 
 # 3. Google AI (Gemini Flash 비교군)
@@ -98,24 +98,24 @@ providers:
       temperature: 0.7
       max_tokens: 1500
 
-  - id: google:gemini-2.5-flash
+  - id: google:gemini-2.5-flash # promptfoo 문서 기준 2026-12-01부터 gemini-3.5-flash-lite로 리다이렉트됨. 새 평가에는 대체 ID를 직접 쓴다
     label: "① 상용_Gemini-Flash"
     config:
       temperature: 0.7
       maxOutputTokens: 1500
 
-  - id: bedrock:google.gemma-4-31b-it-v1:0 # 실제 Bedrock 콘솔의 모델 ID로 확인 후 기입
+  - id: bedrock:mantle:google.gemma-4-31b # Gemma 4는 Bedrock Mantle(Chat Completions) 경로로 호출. 리전별 모델 ID는 GET https://bedrock-mantle.<region>.api.aws/v1/models 로 확인
     label: "② Bedrock_Gemma-4-31B"
     config:
-      region: ap-northeast-2
+      region: us-east-1
       temperature: 0.7
-      max_gen_len: 1500
+      max_tokens: 1500
 
   - id: openai:chat:google/gemma-4-31b-it
     label: "③ EKS_vLLM_Gemma-4-31B"
     config:
-      apiBaseUrl: ${EKS_VLLM_BASE_URL}
-      apiKey: ${EKS_VLLM_API_KEY}
+      apiBaseUrl: '{{ env.EKS_VLLM_BASE_URL }}'
+      apiKeyEnvar: EKS_VLLM_API_KEY
       temperature: 0.7
       max_tokens: 1500
 
@@ -173,14 +173,14 @@ tests:
   - description: "Case 4. 경영진 보고용 Executive Summary"
     vars:
       task_type: "임원 보고용 핵심 요약문"
-      topic: "상용 LLM API 월 9,800만 원 지출 구조를 EKS 자체 호스팅(월 5,300만 원)으로 전환 시 연간 5.3억 원 절감 기대. 단, 1년 RI 약정 리스크 및 초기 MLOps 구축 공수 1개월 소요."
+      topic: "상용 LLM API 월 9,800만 원 지출 구조를 EKS 자체 호스팅(월 9,100만 원)으로 전환 시 연간 약 8,100만 원 절감 기대. 단, 1년 RI 약정 리스크 및 초기 MLOps 구축 공수 1개월 소요."
       audience: "CFO 및 CTO"
       constraints: "개조식(Bullet point) 사용, 결론부터 제시(두괄식), 리스크 및 대응 방안 포함, 400자 이내"
     assert:
       - type: javascript
         value: "output.length <= 450"
       - type: llm-rubric
-        value: "수치(9,800만 원, 5,300만 원, 5.3억 원) 왜곡이 전혀 없으며, 임원 보고에 적합한 간결한 개조식 문체로 작성되었는가?"
+        value: "수치(9,800만 원, 9,100만 원, 8,100만 원) 왜곡이 전혀 없으며, 임원 보고에 적합한 간결한 개조식 문체로 작성되었는가?"
 
   - description: "Case 5. 서비스 장애 고객 사과 공지문"
     vars:
@@ -241,4 +241,4 @@ chmod +x run_benchmark.sh
 
 1. **품질 합격률 (Pass Rate):** `Gemma 4 31B`의 전체 테스트 통과율이 상용 경량 모델(`GPT-4o-mini` / `Gemini Flash`) 대비 **90% 이상** 수준인지 확인합니다. 특히 **Case 4(수치 왜곡 여부)**와 **Case 1, 5(한국어 존댓말·뉘앙스 자연스러움)** 항목의 점수를 중점적으로 비교합니다.
 2. **응답 지연 시간 (Latency):** `EKS_vLLM_Gemma-4-31B`의 평균 응답 속도가 `g7e.2xlarge` 환경에서 목표 SLA(예: 5~8초 이내)를 충족하는지 확인합니다. 긴 글 작성 시 토큰 생성 속도(TPS)가 느리다면 `g7e.4xlarge` 또는 텐서 병렬화(Tensor Parallelism) 구성을 검토합니다.
-3. **비용 대비 효용성:** 품질과 속도가 실무 투입 기준을 통과한다면, **EKS + 1년 Zonal RI(`g7e.2xlarge`)** 전환을 통해 **월 약 4,420만 원(연간 약 5.3억 원)의 인프라 비용 절감**을 즉시 실행할 수 있습니다.
+3. **비용 대비 효용성:** 품질과 속도가 실무 투입 기준을 통과한다면, **EKS + 1년 Zonal RI(`g7e.2xlarge`)** 전환을 통해 **월 약 679만 원(연간 약 8,100만 원, 약 7%)의 인프라 비용 절감**을 기대할 수 있습니다. 절감 폭이 작으므로 실측 처리량으로 대수를 다시 산정한 뒤 결정합니다([모델별 GPU 사이징 및 비용 계산](https://github.com/gnosia93/infer-on-eks/blob/main/lesson/model-gpu-sizing.md)).

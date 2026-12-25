@@ -18,6 +18,8 @@ aws s3api head-bucket --bucket "$BUCKET" --region "$AWS_REGION"
 ```
 S3_AZ_ID는 쓰는 리전에 맞게 바꿔야 한다. 지원하는 AZ는 리전마다 정해져 있고, 서울 리전은 apne2-az3 하나뿐이다.
 
+* Run:ai Model Streamer: 공식 문서([env-vars](https://github.com/run-ai/runai-model-streamer/blob/master/docs/src/env-vars.md))에는 디렉터리 버킷(S3 Express One Zone) 지원이 명시돼 있지 않다. 옮기기 전에 디렉터리 버킷에서 `--load-format=runai_streamer` 로딩이 되는지 먼저 확인한다.
+
 
 * IAM 정책: 디렉터리 버킷은 s3: 액션 대신 s3express:CreateSession 하나로 객체 읽기와 목록 조회 권한을 준다.
   ARN 형식도 달라서 vLLM 파드 IAM 역할의 정책을 아래처럼 바꿔야 모델을 읽을 수 있다.

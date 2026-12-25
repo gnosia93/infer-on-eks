@@ -68,7 +68,7 @@ $$\text{필요 인스턴스 대수} = \left\lceil \frac{\text{초당 요구 출�
 
 ### 입력 스펙 및 가정
 * **타겟 모델:** `Gemma 4 31B` (Dense, **FP8 양자화** 적용 → 모델 가중치 약 **31 GB**)
-* **타겟 인스턴스:** AWS `g7e.2xlarge` / `g7e.4xlarge` (NVIDIA RTX PRO 6000 Blackwell **96 GB VRAM** 1장, 메모리 대역폭 **1,800 GB/s**)
+* **타겟 인스턴스:** AWS `g7e.2xlarge` / `g7e.4xlarge` (NVIDIA RTX PRO 6000 Blackwell **96 GB VRAM** 1장, 메모리 대역폭 **1,597 GB/s** - [AWS G7e](https://aws.amazon.com/ec2/instance-types/g7e/), [NVIDIA RTX PRO 6000 Blackwell Server Edition](https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/))
 * **서비스 트래픽 가정:**
   * 월간 총 1,500억 토큰 (입력 30% = 450억 / **출력 70% = 1,050억 토큰**)
   * 1회 요청당 평균 문맥 길이: **2,000 토큰** (입력 600 + 출력 1,400)
@@ -76,7 +76,8 @@ $$\text{필요 인스턴스 대수} = \left\lceil \frac{\text{초당 요구 출�
 ### 단계별 산출 과정
 
 1. **1단계 (1명당 KV 캐시):**
-   * `Gemma 4 31B`의 토큰당 KV 캐시 점유량 $\approx 0.25\text{ MB}$
+   * `Gemma 4 31B`의 토큰당 KV 캐시 점유량 $\approx 0.25\text{ MB}$ (2,000 토큰 평균 기준의 단순화 값)
+   * *(주의: Gemma 4 31B는 Sliding Window(1,024 토큰) 50개 레이어 + Global 10개 레이어의 하이브리드 어텐션이라 1단계 공식을 그대로 적용하면 BF16 기준 약 0.86~0.9 MB/token이 나온다. SWA를 반영하고 KV 캐시를 FP8로 저장할 때 2,000 토큰에 약 0.5 GB가 된다. 모델의 [config.json](https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json)으로 확인한다.)*
    * $2,000\text{ 토큰} \times 0.25\text{ MB} = \mathbf{0.5\text{ GB / 1명}}$
 
 2. **2단계 (최대 동시 접속자 수):**
@@ -86,9 +87,9 @@ $$\text{필요 인스턴스 대수} = \left\lceil \frac{\text{초당 요구 출�
 
 3. **3단계 (GPU 1장당 초당 총 출력 토큰):**
    * 1스텝 읽기 데이터량: $31\text{ GB} + (64\text{명} \times 0.5\text{ GB}) = \mathbf{63\text{ GB}}$
-   * 유효 메모리 대역폭 (효율 80%): $1,800\text{ GB/s} \times 0.80 = \mathbf{1,440\text{ GB/s}}$
-   * 1스텝 소요 시간: $63\text{ GB} \div 1,440\text{ GB/s} = \mathbf{0.04375\text{초}}$ *(사용자 1명당 체감 속도 $\approx 22.8\text{ tok/s}$)*
-   * GPU 1장당 이론 총 처리량: $64\text{명} \div 0.04375\text{초} \approx \mathbf{1,462\text{ tok/s}}$
+   * 유효 메모리 대역폭 (효율 80%): $1,597\text{ GB/s} \times 0.80 = \mathbf{1,277.6\text{ GB/s}}$
+   * 1스텝 소요 시간: $63\text{ GB} \div 1,277.6\text{ GB/s} \approx \mathbf{0.0493\text{초}}$ *(사용자 1명당 체감 속도 $\approx 20.3\text{ tok/s}$)*
+   * GPU 1장당 이론 총 처리량: $64\text{명} \div 0.0493\text{초} \approx \mathbf{1,298\text{ tok/s}}$
    * **실무 보수적 산정치 (긴 문맥 버퍼 반영): `1,200 출력 토큰/초` (대당)**
 
 4. **4단계 (필요 인스턴스 대수):**
@@ -102,9 +103,9 @@ $$\text{필요 인스턴스 대수} = \left\lceil \frac{\text{초당 요구 출�
 | 구분 | Batch = 1 (단독 실행) | Continuous Batching = 64 (실서비스) | 비고 |
 | :--- | :---: | :---: | :--- |
 | **1스텝 읽기 데이터량** | 31.5 GB (가중치 31 + KV 0.5) | **63.0 GB** (가중치 31 + KV 32) | 동시 접속자 수만큼 KV 캐시 증가 |
-| **1스텝 소요 시간** | 약 0.0219초 | **약 0.0438초** | 대역폭 1,440 GB/s 기준 |
-| **개별 사용자 체감 속도** | **약 45 ~ 50 tok/s** | **약 20 ~ 23 tok/s** | 실시간 스트리밍에 충분한 속도 유지 |
-| **GPU 1장당 총 출력량** | **약 45 ~ 50 tok/s** | **약 1,200 ~ 1,460 tok/s** | **약 25배 이상의 처리 효율 증대** |
+| **1스텝 소요 시간** | 약 0.0247초 | **약 0.0493초** | 대역폭 1,277.6 GB/s 기준 |
+| **개별 사용자 체감 속도** | **약 40 tok/s** | **약 20 tok/s** | 실시간 스트리밍에 충분한 속도 유지 |
+| **GPU 1장당 총 출력량** | **약 40 tok/s** | **약 1,200 ~ 1,300 tok/s** | **약 25배 이상의 처리 효율 증대** |
 
 ---
 

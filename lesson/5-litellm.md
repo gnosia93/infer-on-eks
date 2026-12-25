@@ -10,7 +10,7 @@ LiteLLM 파드 2개를 vLLM과 같은 llm-serving 네임스페이스에 띄우�
 ```
 
 ### session_id 처리 방식 ###
-LiteLLM은 기본으로 클라이언트 헤더를 백엔드에 넘기지 않는다. forward_client_headers_to_llm_api를 켜도 x-로 시작하는 헤더만 넘긴다. 그래서 session_id는 그대로는 vLLM에 가지 않는다. 대신 LiteLLM의 pre-call 훅(파이썬 파일 하나)을 ConfigMap으로 넣는다.
+LiteLLM은 기본으로 클라이언트 헤더를 백엔드에 넘기지 않는다. forward_client_headers_to_llm_api를 켜도 x-로 시작하는 헤더(x-stainless-* 제외)와 anthropic-beta 같은 허용 목록의 헤더만 넘긴다. 그래서 session_id는 그대로는 vLLM에 가지 않는다. 대신 LiteLLM의 pre-call 훅(파이썬 파일 하나)을 ConfigMap으로 넣는다.
 
 * 읽는 헤더: 훅은 요청 헤더에서 session_id를 읽는다. x-session-id도 받으며, 둘 다 있으면 session_id가 우선이다.
 * 값 검사: 영문, 숫자, . _ : -로 된 1~128자만 받는다. 형식이 틀리면 400으로 거부한다. 헤더가 없으면 그대로 통과시킨다.
@@ -21,7 +21,7 @@ LiteLLM은 기본으로 클라이언트 헤더를 백엔드에 넘기지 않는�
 * ALB는 헤더 이름에 영문, 숫자, 하이픈만 허용하는 것으로 본다. routing.http.drop_invalid_header_fields.enabled를 켜면 session_id 같은 밑줄 헤더를 지운다.
 * 기본값(false)에서는 전달되지만, Security Hub 점검(ELB.4)이 이 값을 켜라고 권고한다.
 * 훅이 두 이름을 모두 받으므로 클라이언트가 헤더를 바꿔도 LiteLLM 설정은 그대로 둔다.
-* LiteLLM도 8자 이상의 x-session-id는 자체 로그의 세션 ID로 인식한다.
+* LiteLLM도 8자 이상의 x-session-id는 자체 로그의 세션 ID로 인식한다. 다만 LiteLLM은 영문, 숫자, _ - 만 받으므로 . 이나 :가 들어간 값은 세션 ID로 쓰지 않는다.
 
 
 ## LiteLLM 배포 (Deployment, Service) ##
@@ -94,7 +94,7 @@ data:
     session_id_forwarder = SessionIdForwarder()
 EOF
 ```
-* 훅이 쓰는 값: proxy_server_request.headers(LiteLLM이 받은 헤더)를 읽고 extra_headers(백엔드로 보낼 헤더)를 채운다. LiteLLM v1.108.16 소스에서 두 경로를 확인했다.
+* 훅이 쓰는 값: proxy_server_request.headers(LiteLLM이 받은 헤더)를 읽고 extra_headers(백엔드로 보낼 헤더)를 채운다. LiteLLM v1.108.16, v1.108.35 소스에서 두 경로를 확인했다.
 * 설정 반영: ConfigMap을 고친 뒤에는 kubectl rollout restart deployment/litellm -n llm-serving을 실행해야 반영된다.
 
 ### 3. Deployment ###
@@ -147,7 +147,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: litellm
-          image: ghcr.io/berriai/litellm:v1.108.16    # 1.108.x LTS 최신 패치. 운영에서는 @sha256 다이제스트로 고정
+          image: ghcr.io/berriai/litellm:v1.108.35    # 1.108.x LTS 최신 패치(보안 권고 GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv 수정 포함). 운영에서는 @sha256 다이제스트로 고정
           args: ["--config", "/etc/litellm/config.yaml", "--port", "4000", "--num_workers", "1"]
           env:
             - name: LITELLM_MASTER_KEY
@@ -302,6 +302,6 @@ kubectl set env deployment/litellm -n llm-serving LITELLM_LOG-
 * Ingress: alb.ingress.kubernetes.io/target-type: ip로 설정하고, 헬스 체크 경로는 /health/liveliness를 쓴다. 긴 스트리밍을 위해 idle timeout은 600초로 늘린다.
 * readiness gate: 네임스페이스에 elbv2.k8s.aws/pod-readiness-gate-inject=enabled 레이블을 붙이고 LiteLLM 파드를 다시 만든다. 그러면 롤링 업데이트 때 새 파드가 ALB 타깃에서 healthy가 된 뒤에 기존 파드가 내려간다.
 * ALB 헤더 설정: 클라이언트가 session_id를 쓰는 동안에는 drop_invalid_header_fields를 켜지 않는다.
-* vLLM 연결 재사용: 지금은 LiteLLM이 vLLM ClusterIP Service로 바로 보낸다. LiteLLM은 백엔드 연결을 재사용하므로 KEDA가 vLLM 파드를 늘려도 새 파드에는 요청이 늦게 간다(앞 장 9절). Envoy/Istio 라우터는 요청마다 파드를 고르므로, 붙이면 해결된다.
+* vLLM 연결 재사용: 지금은 LiteLLM이 vLLM ClusterIP Service로 바로 보낸다. LiteLLM은 백엔드 연결을 재사용하므로 KEDA가 vLLM 파드를 늘려도 새 파드에는 요청이 늦게 간다(KEDA 오토스케일링 테스트 장의 "부하 생성하기"). Envoy/Istio 라우터는 요청마다 파드를 고르므로, 붙이면 해결된다.
 * 노드 업그레이드: 업그레이드 때 두 파드가 동시에 내려가지 않게 하려면 PodDisruptionBudget(minAvailable: 1)을 추가한다.
 

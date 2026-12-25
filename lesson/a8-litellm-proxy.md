@@ -18,7 +18,7 @@
 | 구분 | 구성 요소 | 역할 및 핵심 설계 포인트 |
 | :--- | :--- | :--- |
 | **다운스트림** | 집 PC / AI 도구 | 표준 OpenAI SDK 규격(`base_url`, `api_key`)을 그대로 사용하여 호출 |
-| **방화벽 제어** | Gateway API (ALB) | `0.0.0.0/0` 개방 금지. `inbound-cidrs`에 허용 IP만 **`/32` 화이트리스트**로 등록 (사내 보안 스캐너 대응) |
+| **방화벽 제어** | Gateway API (ALB) | `0.0.0.0/0` 개방 금지. `LoadBalancerConfiguration`의 `sourceRanges`에 허용 IP만 **`/32` 화이트리스트**로 등록 (사내 보안 스캐너 대응) |
 | **인증 & 바인딩** | Secret + ConfigMap | `Secret` ➔ `envFrom`(OS 환경변수) ➔ `ConfigMap`의 `os.environ/`으로 치환되는 **2단계 보안 주입** |
 | **확장성** | Deployment (`replicas: 2`) | 매 요청마다 전체 프롬프트를 전송하는 **무상태(Stateless)** 구조로 DB/Redis 없이 수평 확장 가능 |
 | **업스트림** | AWS Bedrock | `ServiceAccount(IRSA)`를 통해 파드에 AWS Key 하드코딩 없이 `Claude Opus 5.5` 안전 호출 |
@@ -39,7 +39,7 @@ metadata:
   name: litellm-secret
 type: Opaque
 stringData:
-  LITELLM_MASTER_KEY: "sk-1234567890" # 외부 호출 시 사용할 Master Key
+  LITELLM_MASTER_KEY: "<MASTER_KEY>" # 외부 호출 시 사용할 Master Key. sk-로 시작 (예: sk-$(openssl rand -hex 24))
 ---
 # 2. 모델 라우팅 설정 (ConfigMap)
 apiVersion: v1
@@ -66,7 +66,7 @@ kind: ServiceAccount
 metadata:
   name: litellm-sa
   annotations:
-    https://amazonaws.com: arn:aws:iam::<AWS-계정-ID>:role/<Bedrock-호출-IAM-Role>
+    eks.amazonaws.com/role-arn: arn:aws:iam::<AWS-계정-ID>:role/<Bedrock-호출-IAM-Role>
 ---
 # 4. LiteLLM 프록시 파드 배포 (Deployment)
 apiVersion: apps/v1
@@ -86,7 +86,7 @@ spec:
       serviceAccountName: litellm-sa
       containers:
         - name: litellm
-          image: ghcr.io/berriai/litellm:main-latest
+          image: ghcr.io/berriai/litellm:v1.108.35   # 고정 버전 (main-latest 같은 이동 태그는 운영에 쓰지 않음)
           args: ["--config", "/app/config/config.yaml", "--port", "4000"]
           ports:
             - containerPort: 4000
@@ -132,15 +132,25 @@ spec:
   controllerName: gateway.k8s.aws/alb
 ---
 # ALB 전용 설정 분리 (AWS Load Balancer Controller 표준)
-apiVersion: gateway.k8s.aws/v1beta1
+apiVersion: gateway.k8s.aws/v1
 kind: LoadBalancerConfiguration
 metadata:
   name: litellm-lb-config
 spec:
   scheme: internet-facing
-  securityGroups:
-    - sg-0123456789abcdef0
-  manageBackendSecurityGroupRules: true
+  sourceRanges:                 # ALB 접근을 허용할 IP (/32). 지정하지 않으면 0.0.0.0/0이 허용됨
+    - <허용할 IP>/32
+---
+# 타깃 그룹을 파드 IP로 등록 (기본값 instance는 nodePort를 타깃으로 쓰므로 ClusterIP Service에서는 ip로 지정)
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: litellm-tg-config
+spec:
+  targetReference:
+    name: litellm-service
+  defaultConfiguration:
+    targetType: ip
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -173,37 +183,20 @@ spec:
       backendRefs:
         - name: litellm-service
           port: 4000
----
-# 7. 트래픽 라우팅 규칙 (HTTPRoute)
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: litellm-route
-spec:
-  parentRefs:
-    - name: litellm-gateway
-  rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - name: litellm-service
-          port: 4000
 ```
 
 > [!TIP]
-> /32 IP 목록을 직접 적는 경우 (inbound-cidrs 방식) 
+> 이미 만들어 둔 보안 그룹을 쓰는 경우 (sourceRanges 대신)
 > ```
-> apiVersion: gateway.k8s.aws/v1beta1
+> apiVersion: gateway.k8s.aws/v1
 > kind: LoadBalancerConfiguration
 > metadata:
->  name: litellm-lb-config
+>   name: litellm-lb-config
 > spec:
 >   scheme: internet-facing
->   sourceRanges:
->     - 123.45.67.89/32
->     - 98.76.54.32/32
+>   securityGroups:
+>     - sg-0123456789abcdef0
+>   manageBackendSecurityGroupRules: true
 > ```
 ---
 
@@ -215,11 +208,10 @@ spec:
 ---
 ## 4. ⚡ 운영 및 호출 치트시트 (Cheat Sheet)
 
-### 🔄 Inbound CIDR 변경 시 즉시 업데이트 (다운타임 없음)
+### 🔄 허용 IP(sourceRanges) 변경
 ```bash
-kubectl annotate gateway litellm-gateway \
-  alb.ingress.kubernetes.io/inbound-cidrs="$(curl -s ifconfig.me)/32" \
-  --overwrite
+kubectl patch loadbalancerconfiguration litellm-lb-config --type merge \
+  -p "{\"spec\":{\"sourceRanges\":[\"$(curl -s ifconfig.me)/32\"]}}"
 ```
 
 ### 🐍 Python 클라이언트 호출 테스트
@@ -227,7 +219,7 @@ kubectl annotate gateway litellm-gateway \
 from openai import OpenAI
 
 client = OpenAI(
-    api_key="sk-1234567890",
+    api_key="<MASTER_KEY>",
     base_url="http://<ALB-도메인-주소>/v1"
 )
 
@@ -242,7 +234,7 @@ print(response.choices[0].message.content)
 ```bash
 curl -X POST "http://<ALB-도메인-주소>/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer sk-1234567890" \
+  -H "Authorization: Bearer <MASTER_KEY>" \
   -d '{"model": "claude-opus-5-5", "messages": [{"role": "user", "content": "Ping"}]}'
 ```
 

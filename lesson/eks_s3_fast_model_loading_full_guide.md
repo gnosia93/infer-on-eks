@@ -38,7 +38,7 @@ spec:
     spec:
       serviceAccountName: model-loader-sa # S3 읽기 권한이 매핑된 IRSA/Pod Identity
       nodeSelector:
-        node.kubernetes.io/instance-type: g5.2xlarge # 로컬 NVMe 장착 인스턴스
+        node.kubernetes.io/instance-type: g5.2xlarge # 로컬 NVMe 장착 인스턴스 (A10G 24GB 1장: 8B BF16 약 16GB는 TP=1로 적재 가능)
       initContainers:
         - name: s5cmd-model-downloader
           image: peakcom/s5cmd:v2.2.2
@@ -46,7 +46,7 @@ spec:
           args:
             - |
               echo "Starting high-speed parallel download from S3..."
-              s5cmd --numworkers 64 cp "s3://my-ai-models-bucket/llama-3-70b-safetensors/*" /models/
+              s5cmd --numworkers 64 cp "s3://my-ai-models-bucket/llama-3.1-8b-instruct-safetensors/*" /models/
               echo "Download completed."
           volumeMounts:
             - name: nvme-model-storage
@@ -107,10 +107,10 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              if [ ! -f /host-nvme/llama-3-70b/.ready ]; then
-                mkdir -p /host-nvme/llama-3-70b
-                s5cmd --numworkers 64 cp "s3://my-ai-models-bucket/llama-3-70b-safetensors/*" /host-nvme/llama-3-70b/
-                touch /host-nvme/llama-3-70b/.ready
+              if [ ! -f /host-nvme/llama-3.1-8b-instruct/.ready ]; then
+                mkdir -p /host-nvme/llama-3.1-8b-instruct
+                s5cmd --numworkers 64 cp "s3://my-ai-models-bucket/llama-3.1-8b-instruct-safetensors/*" /host-nvme/llama-3.1-8b-instruct/
+                touch /host-nvme/llama-3.1-8b-instruct/.ready
               fi
           volumeMounts:
             - name: host-nvme
@@ -139,7 +139,7 @@ spec:
 ---
 
 ### 패턴 3: S3 Express One Zone + Mountpoint for Amazon S3 CSI
-디렉토리 버킷(S3 Express One Zone)과 Mountpoint CSI 드라이버를 결합해 로컬 디스크 복사 과정 없이 초고속 파일 시스템처럼 마운트합니다. *(주의: 디렉토리 버킷과 GPU 노드는 반드시 **동일한 가용 영역(AZ)**에 위치해야 합니다.)*
+디렉토리 버킷(S3 Express One Zone)과 Mountpoint CSI 드라이버를 결합해 로컬 디스크 복사 과정 없이 초고속 파일 시스템처럼 마운트합니다. *(주의: 다른 AZ에서도 읽을 수는 있지만, 지연을 최소화하려면 디렉토리 버킷과 GPU 노드를 **동일한 가용 영역(AZ)**에 두어야 합니다. AZ 이름(ap-northeast-2a 등)은 계정마다 실제 AZ ID와의 매핑이 다르므로 AZ ID로 지정합니다.)*
 
 ```yaml
 apiVersion: v1
@@ -159,7 +159,7 @@ spec:
     driver: s3.csi.aws.com
     volumeHandle: s3-express-pv-handle
     volumeAttributes:
-      bucketName: my-models-bucket--apne2-az1--x-s3 # S3 Express 디렉토리 버킷명
+      bucketName: my-models-bucket--apne2-az3--x-s3 # S3 Express 디렉토리 버킷명
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -191,12 +191,12 @@ spec:
         app: llm-s3-express
     spec:
       nodeSelector:
-        topology.kubernetes.io/zone: ap-northeast-2a # S3 Express 버킷과 동일한 AZ 강제
+        topology.k8s.aws/zone-id: apne2-az3 # S3 Express 버킷과 동일한 AZ ID 강제 (서울 리전은 apne2-az3만 지원)
       containers:
         - name: vllm-inference
           image: vllm/vllm-openai:latest
           args:
-            - "--model=/s3-models/llama-3-70b"
+            - "--model=/s3-models/llama-3.1-8b-instruct"
           resources:
             limits:
               nvidia.com/gpu: 1
@@ -236,14 +236,14 @@ spec:
         - name: vllm-inference
           image: vllm/vllm-openai:latest
           args:
-            - "--model=s3://my-ai-models-bucket/llama-3-70b-safetensors/"
+            - "--model=s3://my-ai-models-bucket/llama-3.1-8b-instruct-safetensors/"
             - "--load-format=runai_streamer" # Run:ai Model Streamer 활성화
           env:
             - name: AWS_REGION
               value: "ap-northeast-2"
             - name: RUNAI_STREAMER_CONCURRENCY
               value: "32" # S3 병렬 스트리밍 스레드 수
-            - name: RUNAI_STREAMER_CHUNK_SIZE_BYTES
+            - name: RUNAI_STREAMER_CHUNK_BYTESIZE
               value: "16777216" # 16MB 단위 스트리밍
           resources:
             limits:
@@ -297,7 +297,7 @@ S3 Express One Zone은 일반 `s3:*` 액션이 아닌 `s3express:CreateSession` 
       "Action": [
         "s3express:CreateSession"
       ],
-      "Resource": "arn:aws:s3express:ap-northeast-2:123456789012:bucket/my-models-bucket--apne2-az1--x-s3"
+      "Resource": "arn:aws:s3express:ap-northeast-2:123456789012:bucket/my-models-bucket--apne2-az3--x-s3"
     }
   ]
 }
@@ -328,7 +328,7 @@ spec:
           effect: NoSchedule
       taints:
         - key: nvidia.com/gpu
-          value: "true"
+          value: "present"             # nvdp 차트의 NFD worker는 value=present만 허용 (다른 값이면 device plugin이 뜨지 않음)
           effect: NoSchedule
       requirements:
         - key: karpenter.sh/capacity-type
@@ -338,9 +338,9 @@ spec:
           operator: In
           values: ["g5.2xlarge", "g5.4xlarge", "g6.2xlarge", "g6.4xlarge"]
         # 패턴 3(S3 Express) 사용 시 버킷과 동일한 AZ로 제한 권장
-        - key: topology.kubernetes.io/zone
+        - key: topology.k8s.aws/zone-id
           operator: In
-          values: ["ap-northeast-2a"]
+          values: ["apne2-az3"]
       nodeClassRef:
         group: karpenter.k8s.aws
         kind: EC2NodeClass
@@ -357,7 +357,8 @@ kind: EC2NodeClass
 metadata:
   name: gpu-nvme-nodeclass
 spec:
-  amiFamily: AL2023 # Amazon Linux 2023 (NVIDIA 드라이버 및 컨테이너 런타임 기본 포함)
+  amiSelectorTerms:            # Karpenter v1에서 필수. GPU 인스턴스에는 AL2023 NVIDIA 변형 AMI가 자동 선택됨
+    - alias: al2023@latest
   role: "KarpenterNodeRole-my-eks-cluster"
   subnetSelectorTerms:
     - tags:

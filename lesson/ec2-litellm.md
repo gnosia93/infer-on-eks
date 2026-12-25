@@ -44,6 +44,7 @@ unset GENERATED_KEY
 ```
 > [!IMPORTANT]
 > 사전 조건: EC2 인스턴스에 연결된 IAM 역할(Role)에 ssm:PutParameter 및 ssm:GetParameter 권한이 있어야 합니다.
+> LiteLLM 이 Bedrock 을 호출하려면 같은 역할에 bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream 권한도 있어야 합니다.
 
 
 #### 4. 컨테이너 실행 (--restart always 적용)
@@ -103,7 +104,7 @@ Host lite-llm
 
 * 터널링 
 ```
-ssh llm-proxy           # EC2 셸 접속 + 터널 (이 창에서 litellm 실행 가능)
+ssh llm-proxy           # EC2 셸 접속 (LocalForward 가 없으므로 터널은 열리지 않음)
 ssh -fN lite-llm        # 터널만 백그라운드로 열기
 ```
 >[!TIP]

@@ -9,6 +9,8 @@ kind: Pod
 metadata:
   name: vllm-load
   namespace: llm-serving
+  labels:
+    vllm-client: "true"          # vLLM NetworkPolicy를 적용한 뒤에도 vLLM에 접근하도록 허용
 spec:
   restartPolicy: Never
   containers:
