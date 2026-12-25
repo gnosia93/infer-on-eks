@@ -18,9 +18,11 @@ chmod 700 ~/.claude/litellm-key.sh
 
 기존 파일이 있으면 백업 후 항목을 합칩니다. `<사용자명>` 은 `echo $HOME` 으로 확인합니다.
 
-```json
+```
+mv ~/.claude/settings.json ~/.claude/settings.json.bak
+cat > ~/.claude/settings.json <<EOF
 {
-  "apiKeyHelper": "/Users/<사용자명>/.claude/litellm-key.sh",
+  "apiKeyHelper": "$HOME/.claude/litellm-key.sh",
   "model": "claude-opus-5-5",
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:4000",
@@ -30,11 +32,10 @@ chmod 700 ~/.claude/litellm-key.sh
     "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-5"
   }
 }
-```
-
-```
+EOF
 python3 -m json.tool ~/.claude/settings.json > /dev/null && echo OK
 ```
+
 
 > [!NOTE]
 > 모델 이름 `claude-opus-5-5` 는 LiteLLM `config.yaml` 의 `model_name` 과 같아야 합니다.
