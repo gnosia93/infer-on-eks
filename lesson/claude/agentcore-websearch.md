@@ -190,7 +190,7 @@ sudo docker logs --tail 30 litellm-proxy
 | 질의 제한 | 질의 1회 최대 200자, 결과 1~25개 (기본 10개). 질의는 AWS 밖 서드파티 검색엔진으로 나가지 않음 |
 | 비용 | 매월 5,000 건 무료, 이후 1,000 건당 $7.00 (건당 $0.007). 무료량은 상용 리전 전체와 같은 AWS Organization 계정끼리 공유. Gateway 호출(InvokeTool)은 1,000 건당 $0.005 별도 ([요금](https://aws.amazon.com/bedrock/agentcore/pricing/)). AWS Budgets 에 zero-spend budget 을 만들어 알림 설정 권장 |
 | 출처 표시 | 이용 약관상 검색 결과를 사용자에게 보여 줄 때 출처 링크를 함께 표시해야 함 |
-| LiteLLM 버전 | v1.81.0 이상 필요. 단, 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv) 때문에 v1.108.35(LTS) 이상 또는 v1.112.9 이상 사용 권장 |
+| LiteLLM 버전 | `search_provider: agentcore` 는 **v1.99.0 이상** 필요 (`websearch_interception` 훅 자체는 v1.81.0 부터, 가로챈 검색 비용의 호출 키 청구는 v1.97.0 에서 수정). 보안 권고(GHSA-pr9m-xfj5-j534, GHSA-6g5v-v6mm-qqfv) 때문에 v1.108.35(LTS) 이상 또는 v1.112.9 이상 사용 권장 ([LiteLLM releases](https://github.com/BerriAI/litellm/releases)) |
 
 #### 보안 통제 (필터링 · 로깅)
 
