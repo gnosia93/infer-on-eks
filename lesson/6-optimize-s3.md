@@ -65,11 +65,11 @@ aws iam put-role-policy \
 
 > [!TIP]
 >
-> 옮기기 전에 지금 병목이 어디인지 먼저 확인하세요.
+> 옮기기 전에 지금 병목이 어디인지 먼저 확인한다.
 >
-> env에 RUNAI_STREAMER_LOG_TO_STDERR=1을 넣고, [RunAI Streamer] Overall time to stream 줄에 찍힌 시간을 보세요. 이 값이 12초에 가까우면 전송이 병목이에요. 훨씬 짧으면 나머지는 vLLM 쪽 처리 시간이라 S3 Express 효과가 작아요.
-> GPU 노드가 NAT 게이트웨이를 거쳐 S3에 접근하는지 확인하세요. S3 게이트웨이 VPC 엔드포인트가 없으면 NAT에서 막힐 수 있어요.
-전송이 병목으로 확인되면 디렉터리 버킷에 모델을 복사하고 한 번 띄워서 두 시간을 비교하세요. 지금 버킷에서 청크를 2 GiB로 줄이고 concurrency를 8로 올려 보는 방법도 있어요. 이건 버킷을 옮기지 않고 해 볼 수 있어요.
+> env에 RUNAI_STREAMER_LOG_TO_STDERR=1을 넣고, [RunAI Streamer] Overall time to stream 줄에 찍힌 시간을 본다. 이 값이 12초에 가까우면 전송이 병목이다. 훨씬 짧으면 나머지는 vLLM 쪽 처리 시간이라 S3 Express 효과가 작다.
+> GPU 노드가 NAT 게이트웨이를 거쳐 S3에 접근하는지 확인한다. S3 게이트웨이 VPC 엔드포인트가 없으면 NAT에서 막힐 수 있다.
+전송이 병목으로 확인되면 디렉터리 버킷에 모델을 복사하고 한 번 띄워서 두 시간을 비교한다. 지금 버킷에서 청크를 2 GiB로 줄이고 concurrency를 8로 올려 보는 방법도 있다. 이 방법은 버킷을 옮기지 않고 해 볼 수 있다.
 
 ### 측정 결과 ###
 g6e.4xlarge, gemma-4-12B-it-FP8-Dynamic(약 13GB)에서 GPU 노드는 2a/2b, 디렉터리 버킷은 apne2-az3(2c)로 AZ가 다른 조건이다.

@@ -33,7 +33,7 @@ aws s3api head-bucket --bucket "$BUCKET"
 
 ### 2. 모델 업로드 ###
 
-허깅페이스에서 [gemma 모델](https://huggingface.co/RedHatAI/gemma-4-12B-it-FP8-Dynamic) 체크포인트를 받아 S3에 업로드 한다.
+허깅페이스에서 [gemma 모델](https://huggingface.co/RedHatAI/gemma-4-12B-it-FP8-Dynamic) 체크포인트를 받아 S3에 업로드한다.
 ```
 COMMIT_SHA=$(curl -s https://huggingface.co/api/models/RedHatAI/gemma-4-12B-it-FP8-Dynamic | jq -r .sha)
 echo "${COMMIT_SHA}"
@@ -52,7 +52,7 @@ Download complete: ████████████████████�
 Download complete: ███████████████████████████████████████████████████████████████████████████████████████████████████████████| 13.6GB, 68.2MB/s  
 Reconstruction complete: 100%|███████████████████████████████████████████████████████████████████████████████████████| 15.1GB / 15.1GB,  163MB/s  
 ```
-s3 에 업로드 한다.
+S3에 업로드한다.
 ```
 aws s3 sync ./gemma-4-12B-it-FP8-Dynamic \
   "s3://${BUCKET:?}/models/gemma-4-12B-it-FP8-Dynamic" \

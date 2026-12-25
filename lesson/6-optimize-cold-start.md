@@ -14,14 +14,14 @@ HPA가 Deployment의 replica 수를 조절하고 Karpenter가 GPU 노드를 추�
 * 카펜터 노드 프로비저닝 - Amazon Linux 2023 AMI 의 경우 약 1분 소요
     * Bottlerocket AMI 적용   
 
-* 컨테이너 이미지 - SOCI parallel pull 로 변경 (시간 비교 측정 필요)
+* 컨테이너 이미지 - SOCI parallel pull로 변경 (시간 비교 측정 필요)
 
 * vLLM 시작
     * 모델 Download
        * S3 Express One-Zone : 약 0.3초 단축 (모델 로딩 12.27초 → 12.03초, [측정 결과](6-optimize-s3.md))
        * S3 run.ai streamer 적용 (default option)
     * CUDA graph 캡처 & vLLM 엔진 init
-       * S3 로 부터 다운로드 (init container)
+       * S3로부터 다운로드 (init container)
           
 * Headroom-based Proactive Scaling with KEDA   
 

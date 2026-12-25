@@ -90,7 +90,7 @@ EOF
 * Istio를 붙인 뒤: LiteLLM 사이드카도 LiteLLM 파드 IP에서 출발하므로 첫 번째 규칙에 그대로 걸린다.
 
 ### 3. 벤치마크·부하 테스트 파드에 레이블 추가 ###
-정책을 적용한 뒤에는 vLLM을 직접 호출하는 파드에 레이블이 없으면 연결이 막힌다. 해당하는 파드는 4장의 vllm-bench와 KEDA 가이드 7절의 vllm-load다. 두 파드의 metadata에 레이블을 추가한다.
+정책을 적용한 뒤에는 vLLM을 직접 호출하는 파드에 레이블이 없으면 연결이 막힌다. 해당하는 파드는 4장 레이턴시 측정(4-vllm-latency.md)의 vllm-bench와 KEDA 부하 테스트(7-keda-autoscaling-test.md)의 vllm-load다. 두 파드의 매니페스트에는 이미 레이블이 들어 있다. 직접 만든 파드라면 metadata에 레이블을 추가한다.
 
 ```
 metadata:
@@ -118,8 +118,8 @@ kubectl run np-allow -n llm-serving --rm -it --restart=Never --image=curlimages/
   --command -- sh -c "sleep 10; curl -s -m 5 -o /dev/null -w '%{http_code}\n' $URL"
 ```
 * sleep 10을 넣은 이유: 새 파드의 IP가 vLLM 쪽 허용 목록에 반영되기까지 몇 초가 걸린다. 그래서 테스트 명령에 sleep 10을 넣었다.
-* LiteLLM 경로: LiteLLM 가이드 5절의 "2) session_id 헤더를 넣은 정상 요청"을 다시 보내 응답이 오는지 본다.
-* Prometheus 수집: KEDA 가이드 3절의 수집 대상 확인 명령에서 vLLM 파드의 health가 계속 up인지 본다. down이 되면 KEDA 지표가 비어 스케일링이 멈춘다.
+* LiteLLM 경로: LiteLLM 가이드(5-litellm.md) 5절의 "2) session_id 헤더를 넣은 정상 요청"을 다시 보내 응답이 오는지 본다.
+* Prometheus 수집: 7-keda-prometheus.md "vLLM 지표 수집" 절의 수집 대상 확인 명령에서 vLLM 파드의 health가 계속 up인지 본다. down이 되면 KEDA 지표가 비어 스케일링이 멈춘다.
 
 ### 5. 되돌리기 ###
 문제가 생기면 정책만 지워도 바로 모든 트래픽이 다시 허용된다. VPC CNI의 네트워크 정책 기능은 켜 둔 채로 두어도 된다. 정책이 없는 파드에는 아무 영향이 없다.

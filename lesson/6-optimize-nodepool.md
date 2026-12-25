@@ -1,6 +1,6 @@
 ## GPU 노드풀 최적화: Bottlerocket + SOCI Parallel Pull ##
 
-기존 `gpu` NodePool과 EC2NodeClass는 그대로 둔다. Bottlerocket AMI에 SOCI parallel pull을 켠 `gpu-optimized` NodePool과 EC2NodeClass를 따로 만든다. vLLM Deployment는 nodeSelector만 바꿔 새 풀로 옮긴다. 4장에서 잰 콜드 스타트는 약 436초였고, 그중 이미지 받기가 약 176초였다. 이 장의 목표는 이미지 받는 시간을 줄이는 것이다.
+기존 `gpu` NodePool과 EC2NodeClass는 그대로 둔다. Bottlerocket AMI에 SOCI parallel pull을 켠 `gpu-optimized` NodePool과 EC2NodeClass를 따로 만든다. vLLM Deployment는 nodeSelector만 바꿔 새 풀로 옮긴다. 4장에서 잰 콜드 스타트는 약 436~470초였고, 그중 이미지 받기가 약 170초였다. 이 장의 목표는 이미지 받는 시간을 줄이는 것이다.
 
 ### 구성 ###
 | 항목 | gpu (기존) | gpu-optimized (이 장) |
@@ -25,7 +25,7 @@ AWS 블로그는 약 10GB짜리 vLLM DLC 이미지를 m6i.8xlarge에서 받아 �
 | Karpenter | 1.8.1. 3장의 `gpu` NodePool과 EC2NodeClass |
 | 노드 IAM 역할 | `eksctl-KarpenterNodeRole-${CLUSTER_NAME}`. eksctl이 `AmazonSSMManagedInstanceCore`를 붙여 두므로 SSM으로 노드에 들어갈 수 있다. |
 | NVIDIA device plugin | 3장의 `nvdp` 릴리스 (차트 0.20.2, `gfd.enabled=true`) |
-| vLLM | 4장의 `gemma4-12b-vllm` Deployment. 매니페스트를 apply 하는 셸에 `BUCKET`, `AWS_REGION`이 설정돼 있어야 한다. |
+| vLLM | 4장의 `gemma4-12b-vllm` Deployment. 매니페스트를 apply하는 셸에 `BUCKET`, `AWS_REGION`이 설정돼 있어야 한다. |
 | 도구 | aws, kubectl, helm, jq. SSM 세션으로 노드에 들어가려면 Session Manager 플러그인도 필요하다. |
 
 ### 환경 설정 ###

@@ -73,7 +73,7 @@ echo "VPC ID: $VPC_ID"
 ```
 
 ### 2. 서브넷 식별 ###
-클러스터의 데이터 플레인(워커노드 들)은 아래의 프라이빗 서브넷에 위치하게 된다. 
+클러스터의 데이터 플레인(워커노드들)은 아래의 프라이빗 서브넷에 위치하게 된다. 
 ```
 aws ec2 describe-subnets \
     --filters "Name=tag:Name,Values=IOE-priv-subnet-*" "Name=vpc-id,Values=${VPC_ID}" \
@@ -175,14 +175,14 @@ eksctl create cluster -f cluster.yaml
 2026-02-06 03:12:12 [✔]  EKS cluster "infer-on-eks" in "ap-northeast-2" region is ready
 ```
 
-EKS 에서 클러스터 시큐리티 그룹은 컨트롤 플레인과 워커노드 사이의 통신을 가능하게 한다. 컨트롤 플레인은 10250 포트를 통해 노드의 큐블렛과 통신하고 워커노드는 443 포트를 이용하여 컨트롤 플레인의 API 서버에 접근을 시도한다. 아래 명령어는 클러스터 시큐리티 그룹에 "karpenter.sh/discovery=${CLUSTER_NAME}" 태크가 존재하는지 확인하는 스크립트이다. 카펜터가 노드를 생성할때, 이와 동일한 태크를 가진 시큐리티 그룹을 찾아 신규 노드에 할당하게 된다. 시큐리티 그룹 검색에 실패하게 되는 경우, EC2 인스턴스는 생성되지만 EKS 클러스터에 조인하지 못한다.  
+EKS 에서 클러스터 시큐리티 그룹은 컨트롤 플레인과 워커노드 사이의 통신을 가능하게 한다. 컨트롤 플레인은 10250 포트를 통해 노드의 큐블렛과 통신하고 워커노드는 443 포트를 이용하여 컨트롤 플레인의 API 서버에 접근을 시도한다. 아래 명령어는 클러스터 시큐리티 그룹에 "karpenter.sh/discovery=${CLUSTER_NAME}" 태그가 존재하는지 확인하는 스크립트이다. 카펜터가 노드를 생성할 때, 이와 동일한 태그를 가진 시큐리티 그룹을 찾아 신규 노드에 할당하게 된다. 시큐리티 그룹 검색에 실패하게 되는 경우, EC2 인스턴스는 생성되지만 EKS 클러스터에 조인하지 못한다.  
 ```
 aws ec2 create-tags \
   --resources $(aws eks describe-cluster --name ${CLUSTER_NAME} --query \
 					"cluster.resourcesVpcConfig.clusterSecurityGroupId" --output text) \
   --tags Key=karpenter.sh/discovery,Value=${CLUSTER_NAME}
 ```
-또한 쿠버네티스의 서비스 타입을 Load Balancer 변경시 CLB(Classsic Load Balancer)가 생성되는데, 태그가 없는 경우 CLB는 생성되나 해당 서비스의 Pod와 통신이 되지 않는다.  
+또한 쿠버네티스의 서비스 타입을 LoadBalancer로 변경 시 CLB(Classic Load Balancer)가 생성되는데, 태그가 없는 경우 CLB는 생성되나 해당 서비스의 Pod와 통신이 되지 않는다.  
 ```
 aws ec2 describe-security-groups \
   --group-ids $(aws eks describe-cluster --name ${CLUSTER_NAME} --query \
@@ -206,7 +206,7 @@ aws ec2 describe-security-groups \
 
 ### 추가 정책 설정 ###
 클러스터 생성이 완료되면 추가 설정이 필요하다. 카펜터 버전 1.8.1(EKS 1.34) 에는 아래와 같은 정책 설정이 누락되어 있어 패치가 필요하다. 
-패치를 하지 않는 경우 카펜터가 프러비저닝한 노드가 클러스터에 조인되지 않는다. (노드 describe 시 Not Ready 상태)  
+패치를 하지 않는 경우 카펜터가 프로비저닝한 노드가 클러스터에 조인되지 않는다. (노드 describe 시 Not Ready 상태)  
 
 * eksctl-infer-on-eks-iamservice-role 에 정책 추가(OIDC 정책 누락)
 ```

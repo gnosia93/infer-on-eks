@@ -119,8 +119,8 @@ conc  fail  req/s  out_tok/s  TTFT_p50  TTFT_p99  TPOT_p50  TPOT_p99  ITL_p99  E
 
 ![](https://github.com/gnosia93/infer-on-eks/blob/main/images/streaming-latency.png)
 * 위쪽 막대: 서버가 하는 일을 순서대로 보여 준다. 큐 대기, prefill, decode 순서이고, decode 한 칸에서 토큰이 하나 나온다.
-* 가운데 점: 클라이언트에 토큰이 도착한 시각으로 점과 점 사이의 간격 하나하나가 ITL이다.
-* 빨간 칸: 다른 요청의 prefill이 같은 스텝에 끼어들어 그 스텝이 길어진 경우로 토큰3과 토큰4 사이의 ITL이 길어졌다.
+* 가운데 점: 클라이언트에 토큰이 도착한 시각이고, 점과 점 사이의 간격 하나하나가 ITL이다.
+* 빨간 칸: 다른 요청의 prefill이 같은 스텝에 끼어들어 그 스텝이 길어진 경우로, 토큰3과 토큰4 사이의 ITL이 길어졌다.
 * 아래 화살표: TTFT와 TPOT × (N − 1)을 더하면 E2EL이다.
 
 | 지표 | 의미 | 해석 |
@@ -138,13 +138,13 @@ conc  fail  req/s  out_tok/s  TTFT_p50  TTFT_p99  TPOT_p50  TPOT_p99  ITL_p99  E
 
 ### 4. 조건을 바꿔 다시 측정할 때 ###
 
-- **길이 바꾸기:** 파드 스펙은 만든 뒤에 수정할 수 없다. 결과를 `kubectl cp`로 꺼낸 다음 `kubectl delete pod vllm-bench -n llm-serving`으로 지우고, `ISL`, `OSL`, `CONCURRENCY` 값을 바꿔 다시 apply 한다. 결과는 조건마다 다른 디렉터리로 꺼낸다(예: `./bench-results-4096-512`). TTFT는 입력 길이에 따라 크게 달라지므로 실제 트래픽의 길이에 맞춰 측정해야 한다(예: 채팅 1024/256, RAG 4096/512).
+- **길이 바꾸기:** 파드 스펙은 만든 뒤에 수정할 수 없다. 결과를 `kubectl cp`로 꺼낸 다음 `kubectl delete pod vllm-bench -n llm-serving`으로 지우고, `ISL`, `OSL`, `CONCURRENCY` 값을 바꿔 다시 apply한다. 결과는 조건마다 다른 디렉터리로 꺼낸다(예: `./bench-results-4096-512`). TTFT는 입력 길이에 따라 크게 달라지므로 실제 트래픽의 길이에 맞춰 측정해야 한다(예: 채팅 1024/256, RAG 4096/512).
 - **도착 방식:** 위 측정은 동시 요청 수를 고정하는 방식이다. 초당 요청 수 기준으로 보려면 `--max-concurrency` 대신 `--request-rate`(예: `--request-rate 2`)를 준다. 그러면 요청이 포아송 분포로 도착한다. 이때 결과 JSON의 `max_concurrency`는 null이 되므로 요약 jq는 `.request_rate` 기준으로 바꾼다.
 - **프록시 추가 후:** 나중에 LiteLLM이나 ALB를 앞에 붙이면 `TARGET_URL`을 바꿔서 같은 측정을 한다. 프록시에 API 키를 걸었다면 파드 env에 `OPENAI_API_KEY`를 넣는다. `vllm bench serve`가 이 값을 `Authorization: Bearer` 헤더로 보낸다. 프록시에 등록한 모델 이름이 다르면 `--model`도 바꾼다. 이번 결과와의 차이가 프록시 계층이 더한 지연이다.
 - **정리:** 측정이 끝나면 `kubectl delete pod vllm-bench -n llm-serving`으로 파드를 지운다.
 
 ### 5. 주의할 점 ###
-여기서 Ready는 벤치마크가 끝났다는 뜻이 아닙니다. 컨테이너가 시작됐다는 뜻이다.
+여기서 Ready는 벤치마크가 끝났다는 뜻이 아니다. 컨테이너가 시작됐다는 뜻이다.
 
 * vllm-bench 파드에는 readinessProbe가 없다. 그래서 컨테이너가 실행되자마자 Ready가 된다.
 * vLLM 서버 파드는 다르다. readinessProbe로 /health를 확인하므로 모델 로딩이 끝나야 Ready가 된다.
