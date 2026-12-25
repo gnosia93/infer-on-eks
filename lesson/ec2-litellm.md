@@ -85,7 +85,7 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
 ## 로컬 PC ##
 * ssh 설정
 ```
-Host llm-proxy
+Host lite-llm
     HostName <EC2 퍼블릭 IP>
     User ec2-user
     IdentityFile ~/.ssh/ec2_key
@@ -98,9 +98,15 @@ Host llm-proxy
 
 * 터널링 
 ```
-ssh llm-proxy          # EC2 셸 접속 + 터널 (이 창에서 litellm 실행 가능)
-ssh -fN llm-proxy      # 터널만 백그라운드로 열기
+ssh llm-proxy           # EC2 셸 접속 + 터널 (이 창에서 litellm 실행 가능)
+ssh -fN lite-llm        # 터널만 백그라운드로 열기
 ```
+>[!TIP]
+> lite-llm 포트포워딩 종료
+> ```
+> pkill -f "ssh -fN lite-llm"
+> ```
+
 
 * claude 실행
  ~/.zshrc 파일 맨 아래에 아래 함수를 추가하고
