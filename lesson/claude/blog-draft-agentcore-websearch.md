@@ -220,6 +220,7 @@ EC2 역할도, Bedrock 호출 경로도 바뀌지 않고, 장기 액세스 키�
 | **콘솔에서는 IAM 인증 Gateway를 만들 수 없음** | 콘솔의 Inbound Auth 선택지는 Cognito와 기존 IdP(JWT)뿐입니다. CLI(CloudShell)로 만듭니다 |
 | **서울 리전 미지원** | Web Search 지원 리전은 `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-west-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-northeast-1`, `us-gov-west-1`입니다([문서](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-target-connector-web-search-tool.html)). Bedrock 모델 리전과 같을 필요는 없습니다 |
 | **질의 제한** | 질의 1회 최대 200자, 결과 1~25개(기본 10개)입니다 |
+| **Claude Apps Gateway와는 함께 쓸 수 없음** | Claude Apps Gateway 세션에서는 CLI가 업스트림 provider를 알 수 없어 **WebSearch 툴 자체를 끕니다**([문서](https://code.claude.com/docs/en/claude-apps-gateway.md): "disables WebSearch on gateway sessions", [AWS 블로그](https://aws.amazon.com/ko/blogs/tech/claude-apps-gateway-with-aws/)). Claude Code가 `web_search` 요청을 보내지 않으므로 가로챌 것도 없습니다. 이 글의 방식은 LiteLLM 같은 범용 LLM 게이트웨이(`ANTHROPIC_BASE_URL`)에 해당합니다 |
 
 ---
 
