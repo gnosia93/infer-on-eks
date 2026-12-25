@@ -24,7 +24,7 @@ cat .env
 # vi config.yaml
 
 model_list:
-  - model_name: opus-5-5
+  - model_name: claude-opus-5-5
     litellm_params:
       model: bedrock/us.anthropic.claude-opus-5-5
       aws_region_name: us-east-1
@@ -64,8 +64,8 @@ source ~/litellm/.env && curl -X POST http://localhost:4000/v1/chat/completions 
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -d '{
-    "model": "opus-5-5",
-    "messages": [{"role": "user", "content": "안녕? 모델 버전? "}]
+    "model": "claude-opus-5-5",
+    "messages": [{"role": "user", "content": "안녕?"}]
   }'
 ```
 
@@ -95,7 +95,7 @@ ssh -fN llm-proxy      # 터널만 백그라운드로 열기
 claude() {
   local env_file="$HOME/litellm/.env"
   local port=4000
-  local model="opus-5-5"
+  local model="claude-opus-5-5"
 
   # 1. 마스터 키 읽기 (KEY=... 와 export KEY=... 둘 다 지원)
   if [[ ! -f "$env_file" ]]; then
