@@ -15,6 +15,9 @@ Cold Start 시간을 세부 단계별로 분석해 보면 다음과 같습니다
 
 이 중 2번 단계에서 큰 병목이 발생합니다. PyTorch, CUDA, vLLM 등이 포함된 **Deep Learning Container(DLC)** 이미지는 용량이 보통 **15GB~30GB**에 달하기 때문에, 이미지를 내려받고 압축을 푸는 데만 수 분이 소요됩니다.
 
+> [!NOTE]
+> 이 레포의 실측값(2026-12, g6e.4xlarge 스팟, gemma-4-12B-it-FP8-Dynamic, vllm/vllm-openai:v0.33.0)은 다음과 같습니다. 노드 준비 100초 → 32초(Bottlerocket), 이미지 pull 169초 → 73초(SOCI parallel pull), 파드 기동 전체 470초 → 297초. 자세한 값은 [GPU 노드풀 최적화](6-optimize-nodepool.md)에 있습니다. Balloon Pod(Over-provisioning)는 측정하지 않았으므로, 아래 "1분대"와 단계별 시간은 이 레포에서 확인한 값이 아닙니다.
+
 여기서 한 가지 근본적인 질문을 던져볼 수 있습니다.
 > *"컨테이너가 시작될 때 저 20GB에 달하는 파일을 정말 전부 다 읽어야만 부팅이 가능할까?"*
 

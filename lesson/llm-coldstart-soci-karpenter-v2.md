@@ -2,6 +2,9 @@
 
 > **요약:** LLM 추론 환경에서 오토스케일링이 느린 두 가지 핵심 병목인 **① GPU 노드 프로비저닝 지연**과 **② 수십 GB에 달하는 Deep Learning Container(DLC) 이미지 다운로드 지연**을 **Karpenter Over-provisioning(Balloon Pod)**과 **Seekable OCI(SOCI) Lazy Loading** 조합으로 해결하는 실전 아키텍처를 소개합니다.
 
+> [!NOTE]
+> 이 레포의 실측값(2026-12, g6e.4xlarge 스팟, gemma-4-12B-it-FP8-Dynamic, vllm/vllm-openai:v0.33.0)은 다음과 같습니다. 노드 준비 100초 → 32초(Bottlerocket), 이미지 pull 169초 → 73초(SOCI parallel pull), 파드 기동 전체 470초 → 297초. 자세한 값은 [GPU 노드풀 최적화](6-optimize-nodepool.md)에 있습니다. Balloon Pod(Over-provisioning)는 측정하지 않았으므로, 아래 "1분대"와 단계별 시간은 이 레포에서 확인한 값이 아닙니다.
+
 ---
 
 ## 1. 들어가며: LLM 서빙에서 Auto-scaling이 느린 이유

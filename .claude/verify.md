@@ -26,16 +26,12 @@
 | `11.llm-observability-llmops.md` | Ingress(ALB + ACM, 도메인) 경로는 테스트하지 않음. port-forward 접속만 확인함 | ACM 인증서와 도메인이 없음 |
 | `model-gpu-sizing.md:14` | 모델명 `Qwen3.8-27B`가 실제 출시된 이름인지 확인되지 않음 | 근거 자료가 없어 그대로 둠 |
 | C14 TensorRT-LLM | readme가 다른 저장소(`eks-agentic-ai`)의 레슨을 가리켜 이번 테스트 범위에서 제외함 | 이 저장소의 파일이 아님 |
-| `2-create-eks.md:185` | CLB 관련 태그 설명이 부정확할 수 있음(`karpenter.sh/discovery`는 CLB와 무관) | 근거가 추론뿐이라 모호함 |
 | `a4-dra.md` | DRA 차트 버전을 AWS 문서 기준인 0.4.1로 둠. 업스트림 문서 사이트는 v0.5.1 | OCI 레지스트리에 0.5.1 차트가 있는지 확인하지 못함 |
-| `6-optimize-cold-start.md:5` | "GPU 사용률이 항상 100% 근처"는 과장된 표현임 | 대체할 근거 매뉴얼이 없음 |
-| `llm-coldstart-soci-karpenter-v2.md:1,9-15`, `llm-coldstart-soci-blog-outline.md:16` | 제목 "7분→1분대", 단계별 시간(노드 2-3분), DLC 15-30GB가 레포 실측값(노드 65초, 이미지 9.7GB)과 다름 | 블로그 서술이라 실측 후 정리 필요 |
 | `ec2-litellm.md:57` | `main-latest` 유동 태그를 사용함 | `litellm-container-update.md`의 자동 업데이트 방식과 연계되므로 작성자가 결정해야 함 |
 | `a8-litellm-proxy.md` | 인터넷에 HTTP로 노출됨. 네이밍(default ns, `litellm-service`, `app: litellm`)이 메인 트랙과 다름. Gateway API CRD와 LBC Gateway CRD 설치 단계가 없음 | 설계 선택이거나 범위 밖 |
 | `promptfoo-llm-benchmark.md:129-130,243` | latency 10초 assert와 5-8초 SLA는 약 20 tok/s 출력 속도로 달성할 수 없음 | 목표값은 작성자 판단 |
 | `readme.md:62` | 제목에 GPT-4o-mini를 그대로 표기함(현재 Deprecated) | 벤치마크 본문에 노트를 추가함. 제목은 작성자 판단 |
 | `src/DiT` | 쿠키 인증 도입 시 CSRF 방어 필요. DB insert 실패 시 S3 객체가 고아로 남음. 잘못된 pubsub 메시지 하나로 스트림이 종료됨 | 코드 설계 변경이 필요함 |
-| 기타 | `src/DiT/__pycache__`가 untracked 상태임. `.gitignore` 추가 권장 | — |
 | 기타 | `4-vllm-optimized.md:14`에 "실제 클러스터에서 검증하지 않았습니다"라고 명시됨. `6-optimize-nodepool`과 SOCI NodePool 내용이 중복됨 | 실측 필요 |
 | readme 링크 | `4-vllm-optimized.md`, `4-network-optimization.md`, `a1-litellm.md`, `claude-litellm.md`, `eks_s3_fast_model_loading_full_guide.md`, `llm-coldstart-soci-*.md`, `rag_considerations-v6.md`가 readme에 연결돼 있지 않음 | 목차 구성은 작성자 판단 |
 

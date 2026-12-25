@@ -182,7 +182,7 @@ aws ec2 create-tags \
 					"cluster.resourcesVpcConfig.clusterSecurityGroupId" --output text) \
   --tags Key=karpenter.sh/discovery,Value=${CLUSTER_NAME}
 ```
-또한 쿠버네티스의 서비스 타입을 LoadBalancer로 변경 시 CLB(Classic Load Balancer)가 생성되는데, 태그가 없는 경우 CLB는 생성되나 해당 서비스의 Pod와 통신이 되지 않는다.  
+참고로 이 태그는 Karpenter가 보안 그룹을 찾는 용도이고, Service 타입 LoadBalancer와는 관계가 없다. 쿠버네티스가 LoadBalancer Service용 로드 밸런서의 인바운드 규칙을 추가할 노드 보안 그룹은 `kubernetes.io/cluster/${CLUSTER_NAME}` 태그로 찾는데, EKS가 클러스터 보안 그룹에 이 태그를 이미 붙여 둔다(위 출력의 `kubernetes.io/cluster/infer-on-eks = owned`). 이 워크샵은 5장에서 AWS Load Balancer Controller로 ALB를 쓴다.  
 ```
 aws ec2 describe-security-groups \
   --group-ids $(aws eks describe-cluster --name ${CLUSTER_NAME} --query \
