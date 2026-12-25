@@ -171,5 +171,11 @@ grep -n -E 'CLAUDE_CODE_USE_BEDROCK|AWS_|awsAuthRefresh|awsCredentialExport' \
   ~/.claude/settings.json ~/.claude/settings.local.json .claude/settings*.json 2>/dev/null
 grep -n -E 'CLAUDE_CODE_USE_BEDROCK|AWS_' ~/.zshrc ~/.zprofile ~/.zshenv 2>/dev/null
 ```
+```
+source ~/.litellm.env
+ANTHROPIC_BASE_URL="http://127.0.0.1:4000" \
+ANTHROPIC_AUTH_TOKEN="$LITELLM_MASTER_KEY" \
+command claude --model claude-opus-5-5 -p "hi"
+```
 
 
