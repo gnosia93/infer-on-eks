@@ -20,6 +20,7 @@ Amazon Bedrock으로 Claude Code를 쓰는 개발자들에게 자주 듣는 말�
 * 웹 검색이 특히 효과적인 유스케이스와, 반대로 WebFetch로 충분한 경우
 * Amazon Bedrock AgentCore Web Search와 LiteLLM으로 **코드 개발 없이 설정만으로** 웹 검색을 붙이는 방법
 * EC2 역할을 수정할 수 없는 환경을 위한 팁
+* 웹 검색을 확실히, 믿을 수 있게 쓰는 프롬프트 팁과 `CLAUDE.md`·`settings.json` 설정
 * Tavily, Brave 같은 외부 유료 검색 API와의 비교
 
 > 게이트웨이에서 웹 검색 요청을 가로채는 구조 자체(Client Side와 Server Side 비교, 사용량 추적, 보안 경계)는 [GS리테일 AI Gateway 2부](https://aws.amazon.com/ko/blogs/tech/gsretail-aigateway-02/)에 잘 정리돼 있습니다. 이 글은 그 앞단의 질문인 **"웹 검색이 왜, 언제 필요한가"**와, 지금은 얼마나 쉽게 붙일 수 있는지에 집중합니다.
@@ -224,7 +225,105 @@ EC2 역할도, Bedrock 호출 경로도 바뀌지 않고, 장기 액세스 키�
 
 ---
 
-## 6. 외부 유료 검색 API와 비교
+## 6. 웹 검색을 잘 쓰는 프롬프트 팁과 설정
+
+웹 검색을 붙여도 **언제 검색할지는 모델이 판단합니다.** 모델이 "이미 안다"고 판단하면 검색하지 않고 기억으로 답합니다. 아래 팁은 검색을 확실히 쓰게 하고, 결과를 믿을 수 있게 만드는 방법입니다.
+
+### 질문할 때
+
+| 팁 | 나쁜 예 | 좋은 예 |
+| :--- | :--- | :--- |
+| **검색하라고 명시하기** | "Karpenter 최신 버전 알려줘" | "**웹 검색해서** Karpenter 최신 릴리스 버전과 날짜를 알려줘" |
+| **기준 시점 밝히기** | "AgentCore 요금이 어떻게 돼?" | "**2026년 12월 기준** AgentCore Web Search 요금을 공식 요금 페이지에서 확인해 줘" |
+| **출처와 날짜 요구하기** | "이 버전에 취약점 있어?" | "LiteLLM v1.99.0에 알려진 보안 권고가 있는지 찾아보고, **권고 ID와 링크, 공개 날짜**를 같이 알려줘" |
+| **검색 결과만 믿지 말고 원문 읽게 하기** | "검색해서 알려줘" | "검색으로 찾은 뒤 **공식 문서 페이지를 직접 열어** 확인한 내용만 알려줘" |
+| **찾을 곳 좁히기** | "이 설정 방법 찾아줘" | "**AWS 공식 문서와 GitHub 이슈**에서 찾아줘. 개인 블로그는 참고만 해" |
+| **에러는 핵심 줄만** | 로그 200줄 통째로 붙여 넣기 | 에러 메시지의 **핵심 한 줄과 사용 버전**만 주고 "이 에러로 GitHub 이슈를 검색해 줘" |
+| **모르면 모른다고 하게 하기** | — | "찾지 못하면 **추측하지 말고 못 찾았다고** 말해 줘" |
+
+* "찾을 곳 좁히기"는 모델이 검색어와 결과를 고르는 데 도움을 줄 뿐, **검색 범위를 강제하지는 않습니다.** Claude Code의 WebSearch에는 `allowed_domains`/`blocked_domains` 옵션이 있지만, 게이트웨이에서 AgentCore로 가로챌 때 이 옵션이 전달되는지는 확인이 필요합니다. 범위를 강제하려면 AgentCore 타깃의 도메인 include/exclude 설정을 씁니다.
+* AgentCore는 질의 1회를 **최대 200자**로 제한합니다. 검색어는 모델이 만들지만, 긴 로그를 그대로 주면 핵심이 빠진 검색어가 나올 수 있습니다.
+* 검색 질의에는 질문 내용이 담깁니다. **고객 정보, 내부 호스트명, 키 같은 민감 정보는 질문에 넣지 않습니다.**
+
+`【실측 필요】` "검색하라고 명시하기" 유무에 따라 실제로 검색이 실행되는 비율 비교
+
+### URL을 이미 알 때는 검색하지 않게 하기
+
+검색은 건당 비용이 들고 응답도 느려집니다. 주소를 안다면 이렇게 말하는 게 낫습니다.
+
+> "검색하지 말고 `https://docs.aws.amazon.com/...` 페이지만 읽고 답해 줘"
+
+### 설정으로 심기: CLAUDE.md, settings.json, 관리형 설정
+
+매번 프롬프트에 쓰기 번거롭다면 설정 파일에 넣어 둡니다. 역할이 다른 세 가지를 함께 씁니다.
+
+| 무엇을 | 어디에 | 성격 |
+| :--- | :--- | :--- |
+| 검색 습관 (언제 검색하고, 출처를 어떻게 적을지) | `CLAUDE.md` | **지침.** 모델이 읽고 따르지만 강제는 아님 |
+| 검색과 fetch 허용 여부, 도메인 차단 | `settings.json`의 `permissions` | **강제.** 클라이언트가 막음 |
+| 위 두 가지를 전사에 일괄 적용 | 관리형 설정 (`managed-settings.json`, 관리형 `CLAUDE.md`) | 사용자가 끌 수 없음 |
+
+출처: [Claude Code Memory](https://code.claude.com/docs/en/memory.md), [Tools reference](https://code.claude.com/docs/en/tools-reference.md)
+
+#### ① CLAUDE.md: 검색 습관 심기
+
+Claude Code는 세션을 시작할 때 `CLAUDE.md`를 읽습니다. 넣는 위치에 따라 적용 범위가 다릅니다.
+
+| 위치 | 적용 범위 |
+| :--- | :--- |
+| `./CLAUDE.md` 또는 `./.claude/CLAUDE.md` | 이 프로젝트. git으로 팀과 공유 |
+| `~/.claude/CLAUDE.md` | 나의 모든 프로젝트 |
+| `./CLAUDE.local.md` | 나만, 이 프로젝트만 (`.gitignore`에 추가) |
+| 관리형: macOS `/Library/Application Support/ClaudeCode/CLAUDE.md`, Linux `/etc/claude-code/CLAUDE.md` | 그 머신의 모든 사용자. 사용자가 제외할 수 없음 |
+
+```markdown
+## 웹 검색 규칙
+- 버전, 요금, 리전 지원, 보안 권고처럼 자주 바뀌는 정보는 기억으로 답하지 말고 웹 검색으로 확인한다.
+- URL은 기억으로 만들지 않는다. 검색 결과나 사용자가 준 링크만 사용한다.
+- 검색으로 찾은 페이지는 직접 열어 확인한 뒤에 인용한다.
+- 답변에는 근거가 된 페이지의 URL과 확인한 날짜를 함께 적는다.
+- 공식 문서와 커뮤니티 글이 다르면 공식 문서를 우선하고, 차이를 알려 준다.
+- 찾지 못하면 추측하지 말고 찾지 못했다고 말한다.
+- 고객 정보, 내부 호스트명, 키는 검색어에 넣지 않는다.
+```
+
+#### ② settings.json: 권한으로 허용하고 막기
+
+`CLAUDE.md`는 지침일 뿐이라 반드시 지켜진다는 보장이 없습니다. 꼭 막아야 하는 것은 권한 규칙으로 정합니다. 프로젝트의 `.claude/settings.json`에 넣으면 팀과 공유됩니다.
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:docs.aws.amazon.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:docs.litellm.ai)"
+    ],
+    "deny": [
+      "WebFetch(domain:pastebin.com)"
+    ]
+  }
+}
+```
+
+* `WebSearch`는 도메인 지정 없이 **도구 전체를 허용하거나 막는 형태만** 지원합니다.
+* `WebFetch`는 `WebFetch(domain:example.com)`, `WebFetch(domain:*.example.com)`처럼 도메인 단위로 허용, 확인 요청(`ask`), 차단(`deny`)할 수 있습니다.
+* **검색 결과의 도메인을 제한하는 것**은 이 권한 규칙이 아니라 AgentCore 타깃의 도메인 include/exclude 설정으로 합니다. 권한 규칙은 검색 후에 페이지를 여는 WebFetch 단계에 적용됩니다.
+
+#### ③ 관리형 설정: 전사에 강제하기
+
+위 권한 규칙을 관리형 설정(`managed-settings.json`)에 넣으면 사용자가 끌 수 없는 전사 정책이 됩니다. 문서도 관리형 `CLAUDE.md`는 **지침용**으로 쓰고, 실제 강제는 관리형 설정의 `permissions.deny`로 하라고 권합니다. `claudeMd` 키를 쓰면 관리형 `CLAUDE.md` 내용을 `managed-settings.json` 안에 직접 넣을 수도 있습니다.
+
+#### 참고: Claude Code의 세션당 검색 한도
+
+Claude Code는 대화형 세션 하나에서 WebSearch를 **200회까지** 호출합니다. 리서치처럼 검색을 많이 하는 작업에서 한도에 걸리면 환경변수 `CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION`(예: `500`)으로 올릴 수 있고, `/clear`로 새 대화를 시작해도 초기화됩니다.
+
+`【실측 필요】` LiteLLM이 가로채는 구성에서도 이 한도가 적용되는지 확인
+
+---
+
+## 7. 외부 유료 검색 API와 비교
 
 웹 검색을 붙이는 방법이 AgentCore만 있는 것은 아닙니다. LiteLLM의 `search_provider`는 `tavily`, `brave`, `exa_ai`, `perplexity`, `serper`, `google_pse` 등 20개가 넘는 검색 서비스를 지원합니다([LiteLLM Search](https://docs.litellm.ai/docs/search)). 그래서 같은 `websearch_interception` 구조에서 provider만 바꿔 끼울 수 있습니다. 대표적인 외부 API와 비교하면 다음과 같습니다.
 
@@ -271,13 +370,14 @@ EC2 역할도, Bedrock 호출 경로도 바뀌지 않고, 장기 액세스 키�
 
 ---
 
-## 7. 정리
+## 8. 정리
 
 * **WebFetch는 "읽기", WebSearch는 "찾기"입니다.** Bedrock의 Claude Code에는 찾기가 없어서, URL을 모르는 질문에 약합니다.
 * LLM은 URL을 기억하는 게 아니라 **그럴듯하게 만들어 냅니다.** 학습 이후의 페이지, 예측할 수 없는 번호가 들어간 페이지, 구조가 바뀐 문서는 검색 없이는 찾기 어렵습니다.
 * 최신 버전, 에러 해결, 보안 권고, 리전과 요금, 사례 조사처럼 **답의 위치를 모르고 정보가 자주 바뀌는 작업**에서 웹 검색의 효과가 큽니다. URL이 정해진 문서만 본다면 WebFetch로 충분합니다.
 * LiteLLM v1.99.0 이상과 AgentCore Web Search를 쓰면 **코드 개발 없이 설정만으로** 웹 검색을 붙일 수 있고, Claude Code 쪽은 바꿀 것이 없습니다.
 * EC2 역할을 수정할 수 없다면 Gateway 리소스 기반 정책을 쓰면 됩니다.
+* 검색 여부는 모델이 판단합니다. **"검색해서", "기준 시점", "출처와 링크"**를 프롬프트에 넣고, 검색 습관은 `CLAUDE.md`에, 꼭 막아야 할 것은 `settings.json` 권한 규칙에 넣습니다.
 * 외부 검색 API가 단가는 더 쌀 수 있지만, **AWS 안에서 인증, 청구, 감사, 데이터 경로가 끝난다**는 점이 엔터프라이즈 환경에서 AgentCore를 고르는 주된 이유입니다.
 
 ### 참고 자료
@@ -300,4 +400,6 @@ EC2 역할도, Bedrock 호출 경로도 바뀌지 않고, 장기 액세스 키�
 - [ ] Claude Code 화면 캡처: 검색 결과와 출처 표시
 - [ ] 지연 시간, 토큰 증가량 측정
 - [ ] 다른 AWS 한국어 블로그에 웹 검색 유스케이스를 다룬 글이 새로 나왔는지 확인
+- [ ] 프롬프트에 "검색해서"를 넣었을 때와 뺐을 때 검색 실행 여부 비교, `allowed_domains`가 LiteLLM 가로채기에서 전달되는지 확인 (6장)
+- [ ] 세션당 검색 한도(200회)가 LiteLLM 가로채기 구성에서도 적용되는지 확인
 - [ ] 게시 시점에 LiteLLM 최신 버전과 보안 권고 재확인
