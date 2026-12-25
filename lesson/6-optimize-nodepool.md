@@ -410,11 +410,14 @@ TIME                   REASON    MESSAGE
 ```
 구간은 다음처럼 계산해 4장 값과 비교한다.
 
-| 구간 | 계산 | 4장 (gpu, AL2023) | gpu-optimized |
+| 구간 | 계산 | 4장 (gpu, AL2023) | gpu-optimized (Bottlerocket + SOCI) |
 |---|---|---|---|
-| 노드 | PodScheduled - Created | 65초 | 측정값 |
-| 이미지 pull | Pulled 메시지의 시간 | 176초 | 측정값 |
-| vLLM 기동 | Ready - Pulled 시각 | 193초 | 측정값 |
+| 노드 | PodScheduled - Created | 100초 | 32초 |
+| 이미지 pull | Pulled 메시지의 시간 | 169초 | 73초 |
+| vLLM 기동 | Ready - Pulled 시각 | 199초 | 191초 |
+| 합계 | | 470초 | 297초 |
+
+위 값은 2026-12 테스트(g6e.4xlarge 스팟, ap-northeast-2, Bottlerocket 1.72.0)에서 잰 것이다. 노드가 클러스터에 등록되기까지 Bottlerocket은 약 23초, AL2023은 약 66초였다. 이미지 pull은 SOCI 병렬 pull로 절반 이하가 되었고, vLLM 기동은 거의 같다.
 
 - **기대치:** SOCI 문서는 64코어 이상의 호스트를 권장한다. g6e.4xlarge는 16 vCPU라서 블로그 수치만큼 줄지 않을 수 있다. 그러니 직접 잰 값으로 판단한다.
 
