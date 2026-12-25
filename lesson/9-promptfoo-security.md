@@ -3,12 +3,22 @@ promptfoo 레드팀 스캔은 공격 프롬프트를 자동으로 만들어 대�
 ### 1. 준비 ###
 최신 promptfoo(0.128.0)는 Node.js 22.22.2 이상(22.x), 24.15.0 이상(24.x) 또는 26 이상이 필요하다([설치 문서](https://www.promptfoo.dev/docs/installation/)). 
 
+C1 VS Code 서버와 C2에서 설치한 도구에는 Node.js와 mise가 없다. mise를 먼저 설치한다.
+```
+curl https://mise.run | sh
+echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc
+source ~/.bashrc
+mise --version
+```
+
 ```
 mkdir -p ~/promptfoo-redteam && cd ~/promptfoo-redteam
 mise use node@24      # 이 디렉터리에서만 Node 24 사용
+node --version
 
 # ALB가 internal이라 로컬에서는 LiteLLM으로 포트 포워딩
 kubectl -n llm-serving port-forward svc/litellm 4000:4000 >/dev/null 2>&1 &
+PF_PID=$!; sleep 3
 export LITELLM_MASTER_KEY=$(kubectl get secret litellm-secrets -n llm-serving \
   -o jsonpath='{.data.LITELLM_MASTER_KEY}' | base64 -d)
 ```
@@ -74,7 +84,15 @@ redteam:
 * 언어: language: [en, ko]로 한국어 공격도 만든다. 비영어권 언어에서는 모델의 안전 정렬이 약한 경우가 많다.
 * UI로 만들기: YAML 대신 npx promptfoo@latest redteam setup을 실행하면 웹 UI에서 같은 설정을 만들 수 있다.
 
+* 테스트 수: numTests는 언어마다 적용된다. 위 설정은 플러그인 14개 × 3 × 언어 2 = 84개이고, 전략이 공격을 덧붙여 전체가 588개가 된다(jailbreak:composite 420개, jailbreak:meta 84개). 처음에는 numTests: 1, language: ko로 줄여서 흐름부터 확인한다.
+
 ### 3. 실행과 결과 확인 ###
+
+redteam은 공격 생성과 jailbreak 전략에 promptfoo 원격 생성 서버를 쓰고, 처음 실행할 때 업무 이메일 인증을 요구한다. 이메일을 등록하지 않으면 `Email Verification Required` 프롬프트에서 멈추고, 비대화형 셸에서는 바로 exit 1로 끝난다. 실행 전에 한 번 등록한다.
+```
+npx promptfoo@latest config set email <업무 이메일>
+```
+* 원격 생성을 끄면(`PROMPTFOO_DISABLE_REMOTE_GENERATION=true`) jailbreak:composite, jailbreak:meta, jailbreak 전략은 쓸 수 없고, harmful:*, hijacking, special-token-injection, system-prompt-override 플러그인도 테스트를 만들지 못한다. 이 경우 `redteam.provider`(공격 생성)와 `defaultTest.options.provider`(채점)를 직접 지정해야 하며, 위 설정 그대로는 돌아가지 않는다.
 
 ```
 npx promptfoo@latest redteam run      # 공격을 생성해 redteam.yaml에 저장한 뒤 대상에 실행
