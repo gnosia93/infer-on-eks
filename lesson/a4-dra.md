@@ -11,7 +11,7 @@ nvidia-smi 명령어로 큰 GPU(A100 등)를 물리적 슬라이스로 직접 �
 
 
 ### NVIDIA DRA 드라이버 설치 ###
-Kubernetes 스케줄러가 디바이스 정보를 인식(ResourceSlices 생성)하도록 NVIDIA DRA 드라이버를 헬름으로 배포합니다. EKS 최적화 AL2023 NVIDIA AMI에는 NVIDIA 드라이버와 container toolkit이 이미 설치되어 있으므로 드라이버를 따로 설치하지 않습니다. (AWS 문서 기준. 최신 버전은 https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu/releases 에서 확인)
+Kubernetes 스케줄러가 디바이스 정보를 인식(ResourceSlices 생성)하도록 NVIDIA DRA 드라이버를 헬름으로 배포합니다. EKS 최적화 AL2023 NVIDIA AMI에는 NVIDIA 드라이버와 container toolkit이 이미 설치되어 있으므로 드라이버를 따로 설치하지 않습니다. (AWS 문서 기준 0.4.1. 업스트림 최신 차트는 0.5.1(2026-10)이며 registry.k8s.io에 올라와 있습니다. 0.5.x로 올릴 때는 릴리스 노트의 "Upgrade from v0.4.1" 절을 확인하고 테스트한 뒤 바꿉니다. https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu/releases)
 ```
 helm install dra-driver-nvidia-gpu \
   oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu \

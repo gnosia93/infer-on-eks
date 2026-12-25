@@ -98,7 +98,7 @@ providers:
       temperature: 0.7
       max_tokens: 1500
 
-  - id: google:gemini-2.5-flash # promptfoo 문서 기준 2026-12-01부터 gemini-3.5-flash-lite로 리다이렉트됨. 새 평가에는 대체 ID를 직접 쓴다
+  - id: google:gemini-2.5-flash # Gemini API 지원 중단 문서 기준 2026-12-01부터 gemini-3.5-flash-lite로 자동 라우팅된다(Vertex AI는 2026-10-20 종료). 새 평가에는 대체 ID를 직접 쓴다
     label: "① 상용_Gemini-Flash"
     config:
       temperature: 0.7
