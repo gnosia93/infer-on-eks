@@ -33,8 +33,8 @@ spec:
       env:
         - name: URL
           value: http://gemma4-12b-vllm.llm-serving.svc.cluster.local:8000/v1/chat/completions
-        - name: CONCURRENCY          # 동시에 유지할 요청 수 (12 → 레플리카 2, 24 → 4)
-          value: "12"
+        - name: CONCURRENCY          # 동시에 유지할 요청 수 (10 → 레플리카 2, 22 → 4)
+          value: "10"
         - name: DURATION             # 부하를 거는 시간 (초)
           value: "900"
       resources:
@@ -45,7 +45,9 @@ spec:
           memory: 128Mi
 EOF
 ```
-이 파드는 요청 12개를 계속 동시에 보냅니다. 그래서 전체 동시 요청 수가 12 근처에 머물고 목표 레플리카는 ceil(12 ÷ 6) = 2가 됩니다. CONCURRENCY를 24로 바꾸면 4까지 늘어납니다.
+이 파드는 요청 10개를 계속 동시에 보냅니다. 그래서 전체 동시 요청 수가 10 근처에 머물고 목표 레플리카는 ceil(10 ÷ 6) = 2가 됩니다. CONCURRENCY를 22로 바꾸면 4까지 늘어납니다.
+
+12(목표값 6의 정확히 2배)로 두면 안 됩니다. 두 번째 파드가 Ready가 되는 순간 지표 합계가 잠깐 13 정도로 올라가고, HPA 허용 오차(10%)를 넘어 레플리카가 3으로 늘어납니다. 실제 테스트에서 CONCURRENCY=12로 1→2(시작 후 약 1분), 이어서 2→3이 되었습니다.
 
 ### 오브젝트 확인하기 ###
 

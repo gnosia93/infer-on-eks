@@ -15,6 +15,8 @@ kind: Pod
 metadata:
   name: vllm-bench
   namespace: llm-serving
+  labels:
+    vllm-client: "true"          # 8장 vLLM NetworkPolicy를 적용한 뒤에도 vLLM에 접근하도록 허용
 spec:
   restartPolicy: Never
   containers:

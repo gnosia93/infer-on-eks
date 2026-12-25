@@ -86,7 +86,7 @@ EOF
 아래 명령으로 수집이 되는지 확인한다. 
 ```
 kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090 >/dev/null 2>&1 &
-PF_PID=$!
+PF_PID=$!; sleep 3
 
 # 수집 대상 상태: health가 up이어야 한다
 curl -s 'http://localhost:9090/api/v1/targets?state=active' | jq -r '

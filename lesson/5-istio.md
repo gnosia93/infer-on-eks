@@ -178,6 +178,9 @@ kubectl rollout status deployment/litellm -n llm-serving
 #### 3.3 확인 ####
 
 ```
+# 사이드카가 없는 이전 파드가 Terminating으로 남아 있으면 확인 결과가 섞이므로 먼저 기다린다
+while kubectl get pods -n llm-serving -l app.kubernetes.io/name=litellm --no-headers | grep -q Terminating; do sleep 5; done
+
 kubectl get pods -n llm-serving -l app.kubernetes.io/name=litellm
 
 kubectl get pods -n llm-serving -l app.kubernetes.io/name=litellm \
@@ -199,7 +202,7 @@ litellm-<해시>-<해시>  init=istio-init istio-proxy  main=litellm
 
 - **READY:** 파드마다 `2/2`(litellm, istio-proxy)이면 된다.
 - **컨테이너 위치:** `istio-proxy`가 init 쪽에 보이면 네이티브 사이드카로 들어간 것이다.
-- **설정 수신:** `istioctl proxy-status`에 LiteLLM 파드 두 개가 보이고 CDS, LDS, EDS, RDS 열이 `SYNCED`면, istiod에게서 설정을 받은 것이다.
+- **설정 수신:** `istioctl proxy-status`에 LiteLLM 파드 두 개가 보이면 istiod에게서 설정을 받은 것이다. Istio 1.32에서는 CDS, LDS, EDS, RDS 열 대신 `SUBSCRIBED TYPES` 열에 `4 (CDS,LDS,EDS,RDS)`처럼 나온다.
 - **기존 설정:** LiteLLM 파드의 `runAsNonRoot`, `readOnlyRootFilesystem`, `automountServiceAccountToken: false`는 그대로 둔다. istio-init과 istio-proxy는 자체 securityContext와 토큰 볼륨을 쓴다. HTTP 프로브는 Istio가 istio-agent를 거치도록 바꿔 주므로 고칠 필요가 없다.
 
 사이드카를 붙인 뒤에도 LiteLLM을 거쳐 vLLM까지 요청이 가는지 확인한다.
@@ -341,9 +344,9 @@ ENDPOINT                 STATUS      OUTLIER CHECK     CLUSTER
 vLLM 파드를 2개로 고정한다. 그다음 LiteLLM 파드 2개를 차례로 거쳐, 세션 3개를 세션마다 3번씩 보낸다. 두 번째 GPU 노드가 뜨고 파드가 Ready가 되기까지 약 7분이 걸린다.
 
 ```
-# vLLM을 2개로 고정 (KEDA 자동 조절을 잠시 멈춤)
-kubectl annotate scaledobject gemma4-12b-vllm -n llm-serving \
-  autoscaling.keda.sh/paused-replicas="2" --overwrite
+# vLLM을 2개로 늘린다. KEDA는 7장에서 설치하므로 여기서는 Deployment를 직접 조절한다.
+# (KEDA를 이미 설치했다면 ScaledObject에 autoscaling.keda.sh/paused-replicas="2" 어노테이션을 대신 붙인다)
+kubectl scale deployment gemma4-12b-vllm -n llm-serving --replicas=2
 kubectl rollout status deployment/gemma4-12b-vllm -n llm-serving --timeout=15m
 kubectl get pods -n llm-serving -l app.kubernetes.io/name=gemma4-12b-vllm -o wide
 
@@ -409,7 +412,8 @@ kubectl logs -n llm-serving -l app.kubernetes.io/name=litellm -c istio-proxy --t
 #### 6.4 확인 후 되돌리기 ####
 
 ```
-kubectl annotate scaledobject gemma4-12b-vllm -n llm-serving autoscaling.keda.sh/paused-replicas-
+kubectl scale deployment gemma4-12b-vllm -n llm-serving --replicas=1
+# (KEDA로 고정했다면) kubectl annotate scaledobject gemma4-12b-vllm -n llm-serving autoscaling.keda.sh/paused-replicas-
 kubectl delete telemetry litellm-session-log -n llm-serving
 ```
 

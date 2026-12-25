@@ -261,7 +261,7 @@ kubectl get pods -n llm-serving -l app.kubernetes.io/name=litellm -o wide
 ```
 MASTER_KEY=$(kubectl get secret litellm-secrets -n llm-serving -o jsonpath='{.data.LITELLM_MASTER_KEY}' | base64 -d)
 kubectl -n llm-serving port-forward svc/litellm 4000:4000 >/dev/null 2>&1 &
-PF_PID=$!
+PF_PID=$!; sleep 3      # 터널이 열리기 전에 curl을 보내면 000이 나온다
 
 # 1) 키 없이 요청 → 401
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4000/v1/models
@@ -287,10 +287,20 @@ vLLM은 받은 헤더를 로그에 남기지 않는다. 그래서 헤더가 실�
 kubectl set env deployment/litellm -n llm-serving LITELLM_LOG=DEBUG
 kubectl rollout status deployment/litellm -n llm-serving
 
+# 이전 파드는 preStop 때문에 약 30초 동안 Terminating으로 남는다.
+# 이때 port-forward를 열면 DEBUG가 꺼진 이전 파드에 붙을 수 있으므로 모두 사라질 때까지 기다린다.
+while kubectl get pods -n llm-serving -l app.kubernetes.io/name=litellm --no-headers | grep -q Terminating; do sleep 5; done
+
 # 파드가 바뀌었으므로 port-forward를 다시 연 뒤 위 2) 요청을 한 번 더 보낸다
 kill $PF_PID
 kubectl -n llm-serving port-forward svc/litellm 4000:4000 >/dev/null 2>&1 &
-PF_PID=$!
+PF_PID=$!; sleep 3
+curl -s http://localhost:4000/v1/chat/completions \
+  -H "Authorization: Bearer ${MASTER_KEY}" \
+  -H "Content-Type: application/json" \
+  -H "session_id: user42-chat-0001" \
+  -d '{"model": "gemma-4-12b", "messages": [{"role": "user", "content": "안녕하세요"}], "max_tokens": 64}' \
+  | jq '.choices[0].message'
 
 kubectl logs -n llm-serving -l app.kubernetes.io/name=litellm --tail=-1 --prefix | grep -i 'x-session-id'
 
