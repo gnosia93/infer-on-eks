@@ -58,6 +58,7 @@ sudo docker run -d \
   --config /app/config.yaml --port 4000
 ```
 > [!TIP]
+> LiteLLM 설정 Update
 > ```
 > vi ~/litellm/config.yaml
 > sudo docker restart litellm-proxy
