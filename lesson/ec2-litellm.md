@@ -176,6 +176,12 @@ source ~/litellm/.env
 ANTHROPIC_BASE_URL="http://127.0.0.1:4000" \
 ANTHROPIC_AUTH_TOKEN="$LITELLM_MASTER_KEY" \
 command claude --model claude-opus-5-5 -p "hi"
+
+
+grep -n -E 'ANTHROPIC_|apiKeyHelper|forceLoginMethod|USE_BEDROCK|USE_VERTEX' \
+  ~/.claude/settings.json ~/.claude/settings.local.json .claude/settings*.json 2>/dev/null
+
+
 ```
 
 
