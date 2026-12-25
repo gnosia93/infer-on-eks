@@ -2,11 +2,6 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: 'CloudFormation: Development Environment with EKS Roles'
 
 Parameters:
-  KeyPairName:
-    Type: "AWS::EC2::KeyPair::KeyName"
-    Default: "aws-kp-2"
-    Description: "AWS SSH Key Pair name for EC2 access"
-
   ClusterName:
     Type: String
     Default: "infer-on-eks"
@@ -356,7 +351,6 @@ Resources:
       # SSM을 통해 최신 AL2023 x86_64 AMI 자동 참조
       ImageId: !Ref LatestAmiIdX86
       InstanceType: !Ref X86Type
-      KeyName: !Ref KeyPairName
       SubnetId: !Ref PublicSubnet1
       SecurityGroupIds:
         - !Ref InstanceSecurityGroup

@@ -8,7 +8,6 @@ cd ~/infer-on-eks
 ## vpc 생성 ##
 ```
 export AWS_REGION="ap-northeast-2"
-export KEYPAIR_NAME="aws-kp-2"
 cd ~/infer-on-eks
 pwd
 
@@ -23,7 +22,6 @@ aws cloudformation create-stack \
   --region ${AWS_REGION} \
   --stack-name infer-on-eks \
   --template-body file://$(pwd)/cf/inf-vpc.yaml \
-  --parameters ParameterKey=KeyPairName,ParameterValue=${KEYPAIR_NAME} \
   --capabilities CAPABILITY_NAMED_IAM \
   --tags Key=Project,Value=infer-on-eks
 ```
